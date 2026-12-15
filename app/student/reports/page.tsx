@@ -4,10 +4,10 @@ import { Printer } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { EmptyState } from '@/components/portal/EmptyState';
 import { PageHeader } from '@/components/portal/PageHeader';
-import { PortalShell } from '@/components/portal/PortalShell';
+import { usePortalUser } from '@/components/portal/PortalUserContext';
 import { StatusBadge } from '@/components/portal/StatusBadge';
 import { localDate } from '@/lib/public/shared';
-import type { AttendanceRecord, ProgressReport, SessionUser } from '@/lib/types/zlab';
+import type { AttendanceRecord, ProgressReport } from '@/lib/types/zlab';
 
 type Attendance = Pick<AttendanceRecord, 'id' | 'status' | 'note'> & {
   class_id: string; class_name: string; session_date: string; session_number: number; topic: string | null;
@@ -17,7 +17,7 @@ type Reports = { attendance_records: Attendance[]; progress_reports: Report[] };
 const skills = [['listening', 'Nghe'], ['reading', 'Đọc'], ['speaking', 'Nói'], ['writing', 'Viết']] as const;
 
 export default function StudentReports() {
-  const [user, setUser] = useState<SessionUser | null>(null);
+  const user = usePortalUser();
   const [data, setData] = useState<Reports | null>(null);
   const [classId, setClassId] = useState('');
   const [reportId, setReportId] = useState('');
@@ -27,10 +27,11 @@ export default function StudentReports() {
   useEffect(() => {
     const controller = new AbortController();
     const options = { signal: controller.signal, cache: 'no-store' } as const;
-    void Promise.all([fetch('/api/auth/me', options), fetch('/api/student/reports', options)]).then(async ([auth, response]) => {
-      if (!auth.ok || !response.ok) throw new Error();
-      const [identity, result] = await Promise.all([auth.json(), response.json()]) as [{ user: SessionUser }, Reports];
-      if (!controller.signal.aborted) { setUser(identity.user); setData(result); }
+    void fetch('/api/student/reports', options).then(async (response) => {
+      if (!response.ok) throw new Error();
+      const result = await response.json() as Reports;
+      if (controller.signal.aborted) return;
+      setData(result);
     }).catch(() => { if (!controller.signal.aborted) setError(true); });
     return () => controller.abort();
   }, [reload]);
@@ -78,11 +79,11 @@ export default function StudentReports() {
               </select>
             </div> : <EmptyState title="Chưa có báo cáo học tập" description="Báo cáo sẽ xuất hiện sau khi giáo viên lưu nhận xét." />}
           </div>
-          {report && <ProgressSheet report={report} studentName={user?.full_name ?? ''} />}
+          {report && <ProgressSheet report={report} studentName={user.full_name} />}
         </section>
       </>}
   </>;
-  return user ? <PortalShell user={user} section="STUDENT">{content}</PortalShell> : <main className="portal-main">{content}</main>;
+  return content;
 }
 
 function ProgressSheet({ report, studentName }: { report: Report; studentName: string }) {

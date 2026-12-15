@@ -5,11 +5,10 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { EmptyState } from '@/components/portal/EmptyState';
 import { Modal } from '@/components/portal/Modal';
 import { PageHeader } from '@/components/portal/PageHeader';
-import { PortalShell } from '@/components/portal/PortalShell';
 import { StatusBadge } from '@/components/portal/StatusBadge';
 import { Toast } from '@/components/portal/Toast';
 import { categories, localDate } from '@/lib/public/shared';
-import type { ClassItem, Course, SessionUser, User } from '@/lib/types/zlab';
+import type { ClassItem, Course, User } from '@/lib/types/zlab';
 
 type CourseRow = Omit<Course, 'is_published'> & { is_published: number | boolean };
 type ClassRow = Omit<ClassItem, 'is_public_schedule'> & {
@@ -38,7 +37,6 @@ async function read<T>(url: string, options?: RequestInit): Promise<T> {
 }
 
 export default function ClassesPage() {
-  const [session, setSession] = useState<SessionUser | null>(null);
   const [data, setData] = useState<{ courses: CourseRow[]; classes: ClassRow[]; users: Account[] } | null>(null);
   const [tab, setTab] = useState<'classes' | 'courses'>('classes');
   const [editor, setEditor] = useState<Editor | null>(null);
@@ -57,12 +55,10 @@ export default function ClassesPage() {
     const controller = new AbortController();
     const options = { signal: controller.signal };
     void Promise.all([
-      read<{ user: SessionUser }>('/api/auth/me', options),
       read<{ courses: CourseRow[] }>(courseUrl, options),
       read<{ classes: ClassRow[] }>(classUrl, options),
       read<{ users: Account[] }>('/api/admin/users', options),
-    ]).then(([auth, courses, classes, users]) => {
-      setSession(auth.user);
+    ]).then(([courses, classes, users]) => {
       setData({ ...courses, ...classes, ...users });
     }).catch(() => { if (!controller.signal.aborted) setLoadError(true); });
     return () => controller.abort();
@@ -250,5 +246,5 @@ export default function ClassesPage() {
     </Modal>}
     <Toast message={notice} onDismiss={dismiss} />
   </>;
-  return session ? <PortalShell section="ADMIN" user={session}>{content}</PortalShell> : <main className="portal-main">{content}</main>;
+  return content;
 }

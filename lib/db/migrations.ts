@@ -1,0 +1,184 @@
+import type { DatabaseSync } from 'node:sqlite';
+
+type Migration = {
+  id: string;
+  up: (db: DatabaseSync) => void;
+};
+
+function addMissingColumns(
+  db: DatabaseSync,
+  table: 'quizzes' | 'quiz_questions' | 'quiz_attempts',
+  columns: Record<string, string>,
+): void {
+  const existing = new Set(db.prepare(`PRAGMA table_info(${table})`).all().map(({ name }) => name));
+  for (const [name, definition] of Object.entries(columns)) {
+    if (!existing.has(name)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${name} ${definition}`);
+  }
+}
+
+const migrations: readonly Migration[] = [
+  {
+    id: '001_v2_leads_and_webhooks',
+    up: (db) => db.exec(`
+      CREATE TABLE IF NOT EXISTS consultation_leads (
+        id TEXT PRIMARY KEY,
+        full_name TEXT NOT NULL,
+        phone TEXT NOT NULL,
+        email TEXT,
+        target_course TEXT,
+        preferred_schedule TEXT,
+        source_page TEXT NOT NULL,
+        status TEXT NOT NULL DEFAULT 'NEW' CHECK (status IN ('NEW', 'CONTACTED', 'SCHEDULED', 'ENROLLED', 'CLOSED')),
+        notes TEXT,
+        automation_status TEXT NOT NULL DEFAULT 'PENDING' CHECK (automation_status IN ('PENDING', 'SUCCESS', 'PARTIAL', 'FAILED', 'SKIPPED')),
+        assigned_to TEXT REFERENCES users(id) ON DELETE SET NULL,
+        consent_at TEXT NOT NULL,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      );
+      CREATE INDEX IF NOT EXISTS idx_leads_status_date ON consultation_leads(status, created_at);
+      CREATE INDEX IF NOT EXISTS idx_leads_phone ON consultation_leads(phone);
+
+      CREATE TABLE IF NOT EXISTS automation_webhooks (
+        id TEXT PRIMARY KEY,
+        channel TEXT NOT NULL CHECK (channel IN ('GOOGLE_SHEETS', 'TELEGRAM', 'ZALO_OA', 'GMAIL')),
+        endpoint_url TEXT NOT NULL,
+        config_json TEXT NOT NULL DEFAULT '{}',
+        is_enabled INTEGER NOT NULL DEFAULT 0 CHECK (is_enabled IN (0, 1)),
+        last_triggered_at TEXT,
+        last_status TEXT CHECK (last_status IN ('PENDING', 'PROCESSING', 'SUCCESS', 'FAILED')),
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      );
+
+      CREATE TABLE IF NOT EXISTS automation_logs (
+        id TEXT PRIMARY KEY,
+        webhook_id TEXT NOT NULL REFERENCES automation_webhooks(id),
+        lead_id TEXT REFERENCES consultation_leads(id) ON DELETE SET NULL,
+        event_type TEXT NOT NULL,
+        idempotency_key TEXT NOT NULL UNIQUE,
+        status TEXT NOT NULL DEFAULT 'PENDING' CHECK (status IN ('PENDING', 'PROCESSING', 'SUCCESS', 'FAILED')),
+        attempt_count INTEGER NOT NULL DEFAULT 0 CHECK (attempt_count >= 0),
+        response_code INTEGER,
+        error_message TEXT,
+        next_retry_at TEXT,
+        created_at TEXT NOT NULL,
+        completed_at TEXT
+      );
+      CREATE INDEX IF NOT EXISTS idx_automation_retry ON automation_logs(status, next_retry_at);
+    `),
+  },
+  {
+    id: '002_v2_timetable_slots',
+    up: (db) => db.exec(`
+      CREATE TABLE IF NOT EXISTS timetable_slots (
+        id TEXT PRIMARY KEY,
+        class_id TEXT NOT NULL REFERENCES classes(id) ON DELETE CASCADE,
+        day_of_week INTEGER NOT NULL CHECK (day_of_week BETWEEN 1 AND 7),
+        start_time TEXT NOT NULL CHECK (start_time GLOB '[0-2][0-9]:[0-5][0-9]' AND start_time < '24:00'),
+        end_time TEXT NOT NULL CHECK (end_time GLOB '[0-2][0-9]:[0-5][0-9]' AND end_time < '24:00' AND end_time > start_time),
+        room TEXT NOT NULL,
+        teacher_id TEXT NOT NULL REFERENCES users(id),
+        effective_from TEXT NOT NULL,
+        effective_to TEXT CHECK (effective_to >= effective_from),
+        status TEXT NOT NULL DEFAULT 'ACTIVE' CHECK (status IN ('ACTIVE', 'CANCELLED')),
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      );
+      CREATE INDEX IF NOT EXISTS idx_timetable_teacher_day ON timetable_slots(teacher_id, day_of_week);
+      CREATE INDEX IF NOT EXISTS idx_timetable_room_day ON timetable_slots(room, day_of_week);
+      CREATE INDEX IF NOT EXISTS idx_timetable_class_day ON timetable_slots(class_id, day_of_week);
+    `),
+  },
+  {
+    id: '003_v2_classroom_assignments',
+    up: (db) => db.exec(`
+      CREATE TABLE IF NOT EXISTS assignments (
+        id TEXT PRIMARY KEY,
+        class_id TEXT NOT NULL REFERENCES classes(id) ON DELETE CASCADE,
+        title TEXT NOT NULL,
+        instructions_md TEXT NOT NULL,
+        attachment_url TEXT,
+        due_at TEXT,
+        max_score REAL NOT NULL DEFAULT 10 CHECK (max_score > 0),
+        status TEXT NOT NULL DEFAULT 'DRAFT' CHECK (status IN ('DRAFT', 'PUBLISHED', 'CLOSED')),
+        created_by TEXT NOT NULL REFERENCES users(id),
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      );
+      CREATE INDEX IF NOT EXISTS idx_assignments_class_due ON assignments(class_id, due_at);
+
+      CREATE TABLE IF NOT EXISTS assignment_submissions (
+        id TEXT PRIMARY KEY,
+        assignment_id TEXT NOT NULL REFERENCES assignments(id) ON DELETE CASCADE,
+        student_id TEXT NOT NULL REFERENCES users(id),
+        text_answer TEXT,
+        file_url TEXT,
+        link_url TEXT,
+        submitted_at TEXT NOT NULL,
+        status TEXT NOT NULL CHECK (status IN ('SUBMITTED', 'LATE', 'GRADED')),
+        score REAL CHECK (score >= 0),
+        teacher_feedback TEXT,
+        graded_by TEXT REFERENCES users(id),
+        graded_at TEXT,
+        UNIQUE (assignment_id, student_id)
+      );
+      CREATE INDEX IF NOT EXISTS idx_assignment_submissions_student ON assignment_submissions(student_id);
+    `),
+  },
+  {
+    id: '004_v2_ielts_practice_extensions',
+    up(db) {
+      addMissingColumns(db, 'quizzes', {
+        skill_type: "TEXT NOT NULL DEFAULT 'GENERAL' CHECK (skill_type IN ('GENERAL', 'READING', 'LISTENING', 'WRITING'))",
+        passage_md: 'TEXT',
+        audio_url: 'TEXT',
+        audio_script: 'TEXT',
+        writing_prompt: 'TEXT',
+        writing_min_words: 'INTEGER CHECK (writing_min_words > 0)',
+        sections_json: 'TEXT',
+        import_schema_version: 'TEXT',
+      });
+      addMissingColumns(db, 'quiz_questions', {
+        question_type: "TEXT NOT NULL DEFAULT 'MCQ' CHECK (question_type IN ('MCQ', 'TFNG', 'FILL_BLANK', 'MATCHING', 'ESSAY'))",
+        section_label: 'TEXT',
+        accepted_answers_json: 'TEXT',
+      });
+      addMissingColumns(db, 'quiz_attempts', {
+        writing_text: 'TEXT',
+        word_count: 'INTEGER CHECK (word_count >= 0)',
+        rubric_json: 'TEXT',
+        grading_status: "TEXT NOT NULL DEFAULT 'AUTO_GRADED' CHECK (grading_status IN ('AUTO_GRADED', 'PENDING_REVIEW', 'GRADED'))",
+      });
+    },
+  },
+];
+
+export function runMigrations(db: DatabaseSync): void {
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS schema_migrations (
+      id TEXT PRIMARY KEY,
+      applied_at TEXT NOT NULL
+    );
+  `);
+
+  const findApplied = db.prepare('SELECT id FROM schema_migrations WHERE id = ?');
+  const recordApplied = db.prepare('INSERT INTO schema_migrations (id, applied_at) VALUES (?, ?)');
+
+  for (const { id, up } of migrations) {
+    if (findApplied.get(id)) continue;
+
+    // Check again under the write lock in case another process applied it.
+    db.exec('BEGIN IMMEDIATE');
+    try {
+      if (!findApplied.get(id)) {
+        up(db);
+        recordApplied.run(id, new Date().toISOString());
+      }
+      db.exec('COMMIT');
+    } catch (error) {
+      db.exec('ROLLBACK');
+      throw new Error(`SQLite migration failed: ${id}`, { cause: error });
+    }
+  }
+}

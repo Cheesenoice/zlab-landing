@@ -5,14 +5,12 @@ import { ArrowUpRight } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { EmptyState } from '@/components/portal/EmptyState';
 import { PageHeader } from '@/components/portal/PageHeader';
-import { PortalShell } from '@/components/portal/PortalShell';
 import { StatusBadge } from '@/components/portal/StatusBadge';
-import type { ClassItem, SessionUser } from '@/lib/types/zlab';
+import type { ClassItem } from '@/lib/types/zlab';
 
 type TeachingClass = ClassItem & { course_title: string; enrolled_count: number };
 
 export default function TeacherClasses() {
-  const [user, setUser] = useState<SessionUser | null>(null);
   const [classes, setClasses] = useState<TeachingClass[] | null>(null);
   const [error, setError] = useState(false);
   const [retry, setRetry] = useState(0);
@@ -20,10 +18,11 @@ export default function TeacherClasses() {
   useEffect(() => {
     const controller = new AbortController();
     const options = { signal: controller.signal, cache: 'no-store' } as const;
-    void Promise.all([fetch('/api/auth/me', options), fetch('/api/teacher/classes', options)]).then(async ([auth, response]) => {
-      if (!auth.ok || !response.ok) throw new Error();
-      const [identity, data] = await Promise.all([auth.json(), response.json()]) as [{ user: SessionUser }, { classes: TeachingClass[] }];
-      setUser(identity.user); setClasses(data.classes);
+    void fetch('/api/teacher/classes', options).then(async (response) => {
+      if (!response.ok) throw new Error();
+      const data = await response.json() as { classes: TeachingClass[] };
+      if (controller.signal.aborted) return;
+      setClasses(data.classes);
     }).catch(() => { if (!controller.signal.aborted) setError(true); });
     return () => controller.abort();
   }, [retry]);
@@ -45,5 +44,5 @@ export default function TeacherClasses() {
         </table>
       </div>}
   </>;
-  return user ? <PortalShell user={user} section="TEACHER">{content}</PortalShell> : <main className="portal-main">{content}</main>;
+  return content;
 }

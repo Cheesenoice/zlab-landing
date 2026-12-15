@@ -6,12 +6,11 @@ import { EmptyState } from '@/components/portal/EmptyState';
 import { MarkdownView } from '@/components/portal/MarkdownView';
 import { Modal } from '@/components/portal/Modal';
 import { PageHeader } from '@/components/portal/PageHeader';
-import { PortalShell } from '@/components/portal/PortalShell';
 import { StatusBadge } from '@/components/portal/StatusBadge';
 import { Toast } from '@/components/portal/Toast';
 import { fold } from '@/lib/public/editorial';
 import { localDate } from '@/lib/public/shared';
-import type { Post, SessionUser } from '@/lib/types/zlab';
+import type { Post } from '@/lib/types/zlab';
 
 const categories = ['IELTS', 'Speaking', 'Vocabulary', 'Lộ trình học', 'Tin tức ZLAB'] as const;
 type Draft = {
@@ -48,7 +47,6 @@ function validCover(value: string) {
 const endpoint = '/api/admin/posts';
 
 export default function PostsPage() {
-  const [session, setSession] = useState<SessionUser | null>(null);
   const [posts, setPosts] = useState<Post[] | null>(null);
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState<Post['status'] | ''>('');
@@ -66,13 +64,11 @@ export default function PostsPage() {
 
   useEffect(() => {
     const controller = new AbortController();
-    void Promise.all([
-      fetch('/api/auth/me', { signal: controller.signal }),
-      fetch(endpoint, { cache: 'no-store', signal: controller.signal }),
-    ]).then(async ([auth, response]) => {
-      if (!auth.ok || !response.ok) throw new Error();
-      const [identity, articles] = await Promise.all([auth.json(), response.json()]) as [{ user: SessionUser }, { posts: Post[] }];
-      setSession(identity.user); setPosts(articles.posts);
+    void fetch(endpoint, { cache: 'no-store', signal: controller.signal }).then(async (response) => {
+      if (!response.ok) throw new Error();
+      const articles = await response.json() as { posts: Post[] };
+      if (controller.signal.aborted) return;
+      setPosts(articles.posts);
     }).catch(() => { if (!controller.signal.aborted) setLoadError(true); });
     return () => controller.abort();
   }, [reload]);
@@ -240,5 +236,5 @@ export default function PostsPage() {
     </Modal>}
     <Toast message={notice} onDismiss={dismiss} />
   </>;
-  return session ? <PortalShell section="ADMIN" user={session}>{content}</PortalShell> : <main className="portal-main">{content}</main>;
+  return content;
 }

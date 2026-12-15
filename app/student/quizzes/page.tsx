@@ -6,23 +6,21 @@ import { ArrowUpRight, ClipboardList, Clock3 } from 'lucide-react';
 import { Suspense, useEffect, useState } from 'react';
 import { EmptyState } from '@/components/portal/EmptyState';
 import { PageHeader } from '@/components/portal/PageHeader';
-import { PortalShell } from '@/components/portal/PortalShell';
 import { StatusBadge } from '@/components/portal/StatusBadge';
 import { localDate } from '@/lib/public/shared';
-import type { Quiz, QuizAttempt, SessionUser } from '@/lib/types/zlab';
+import type { Quiz, QuizAttempt } from '@/lib/types/zlab';
 
 type QuizRow = Omit<Quiz, 'is_sample'> & { is_sample: number | boolean; question_count: number };
 type Attempt = Pick<QuizAttempt, 'id' | 'quiz_id' | 'score' | 'max_score' | 'submitted_at' | 'teacher_feedback'> & { quiz_title: string };
 const tabs = [['class', 'Đề của lớp'], ['sample', 'Đề mẫu luyện tập'], ['history', 'Lịch sử làm bài']] as const;
 
 export default function StudentQuizzesPage() {
-  return <Suspense fallback={<main className="portal-main"><p role="status">Đang tải kho đề…</p></main>}><StudentQuizzes /></Suspense>;
+  return <Suspense fallback={<p role="status">Đang tải kho đề…</p>}><StudentQuizzes /></Suspense>;
 }
 
 function StudentQuizzes() {
   const search = useSearchParams();
   const tab = tabs.find(([key]) => key === search.get('tab'))?.[0] ?? 'class';
-  const [user, setUser] = useState<SessionUser | null>(null);
   const [data, setData] = useState<{ quizzes: QuizRow[]; attempts: Attempt[] } | null>(null);
   const [error, setError] = useState(false);
   const [reload, setReload] = useState(0);
@@ -30,10 +28,11 @@ function StudentQuizzes() {
   useEffect(() => {
     const controller = new AbortController();
     const options = { signal: controller.signal, cache: 'no-store' } as const;
-    void Promise.all([fetch('/api/auth/me', options), fetch('/api/student/quizzes', options)]).then(async ([auth, response]) => {
-      if (!auth.ok || !response.ok) throw new Error();
-      const [identity, result] = await Promise.all([auth.json(), response.json()]) as [{ user: SessionUser }, { quizzes: QuizRow[]; attempts: Attempt[] }];
-      if (!controller.signal.aborted) { setUser(identity.user); setData(result); }
+    void fetch('/api/student/quizzes', options).then(async (response) => {
+      if (!response.ok) throw new Error();
+      const result = await response.json() as { quizzes: QuizRow[]; attempts: Attempt[] };
+      if (controller.signal.aborted) return;
+      setData(result);
     }).catch(() => { if (!controller.signal.aborted) setError(true); });
     return () => controller.abort();
   }, [reload]);
@@ -81,5 +80,5 @@ function StudentQuizzes() {
         </article>;
       })}</div>}
   </>;
-  return user ? <PortalShell user={user} section="STUDENT">{content}</PortalShell> : <main className="portal-main">{content}</main>;
+  return content;
 }

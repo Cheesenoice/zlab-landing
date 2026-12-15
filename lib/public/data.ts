@@ -1,9 +1,30 @@
 import { getDb } from '@/lib/db/client';
 import type { CourseCategory, Post, Quiz } from '@/lib/types/zlab';
-import type { LandingContent, PublicClass, PublicPostPreview } from './shared';
+import type { LandingContent, PublicClass, PublicCourse, PublicPostPreview, PublicSampleTest } from './shared';
 
 const plain = <T,>(row: T | undefined): T | undefined => (row ? { ...row } : undefined);
 const plainAll = <T,>(rows: T[]): T[] => rows.map((row) => ({ ...row }));
+
+export function publicCourses(category?: CourseCategory): PublicCourse[] {
+  return plainAll(getDb().prepare(`
+    WITH open_classes AS (
+      SELECT c.course_id,
+        MAX(0, c.max_students - (SELECT COUNT(*) FROM class_enrollments e
+          WHERE e.class_id = c.id AND e.status = 'ACTIVE')) AS seats
+      FROM classes c
+      WHERE c.is_public_schedule = 1 AND c.status = 'OPEN'
+    ), availability AS (
+      SELECT course_id, COUNT(*) AS open_class_count, SUM(seats) AS open_seat_count
+      FROM open_classes GROUP BY course_id
+    )
+    SELECT co.id, co.code, co.title, co.category, co.level_label, co.description, co.duration_text, co.tuition_fee,
+      COALESCE(a.open_class_count, 0) AS open_class_count, COALESCE(a.open_seat_count, 0) AS open_seat_count
+    FROM courses co
+    LEFT JOIN availability a ON a.course_id = co.id
+    WHERE co.is_published = 1 AND (? IS NULL OR co.category = ?)
+    ORDER BY co.created_at, co.title, co.id
+  `).all(category ?? null, category ?? null) as unknown as PublicCourse[]);
+}
 
 export function publicClasses(category?: CourseCategory): PublicClass[] {
   return plainAll(getDb().prepare(`
@@ -48,6 +69,15 @@ const sampleSelect = `SELECT q.id, q.title, q.description, q.subject, q.category
 
 export function sampleQuizzes(): SampleQuiz[] {
   return plainAll(getDb().prepare(`${sampleSelect} ORDER BY q.created_at DESC, q.id`).all() as unknown as SampleQuiz[]);
+}
+
+export function publicSampleTests(): PublicSampleTest[] {
+  return plainAll(getDb().prepare(`${sampleSelect}
+    AND EXISTS (SELECT 1 FROM quiz_questions x WHERE x.quiz_id = q.id)
+    ORDER BY q.created_at DESC, q.id LIMIT 3
+  `).all() as unknown as SampleQuiz[]).map(({ id, title, duration_minutes, question_count }) => ({
+    id, title, duration_minutes, question_count,
+  }));
 }
 
 export function sampleQuiz(id: string): SampleQuiz | undefined {
@@ -107,13 +137,15 @@ export function landingSettings(): { content: LandingContent; seo: { title: stri
   const facebookUrl = webUrl(contact.facebook_url ?? contact.facebook);
   return {
     content: {
-      note: string(hero.note ?? hero.eyebrow) ?? 'Your next chapter starts here',
+      note: string(hero.note ?? hero.eyebrow) ?? '',
       title: string(hero.title) ?? 'Học hết mình.\nBật chất\nriêng bạn.',
       lead: string(hero.lead ?? hero.subtitle) ?? 'Tiếng Anh, IELTS, Toán và Văn tại Nhà Bè. Bắt đầu cùng ZLAB, từ chính bạn hôm nay.',
       announcement: string(hero.announcement) ?? string(announcement) ?? string(record(announcement).text) ?? 'Little steps. Big moves.',
       phone, phoneHref, zaloUrl,
       facebookUrl: facebookUrl && !facebookUrl.startsWith('/') ? facebookUrl : undefined,
       address: string(contact.address) ?? '1914 Huỳnh Tấn Phát, xã Nhà Bè, Thành phố Hồ Chí Minh',
+      hours: string(contact.hours),
+      mapUrl: webUrl(contact.map_url),
     },
     seo: {
       title: string(seo.title) ?? 'ZLAB — Học hết mình. Bật chất riêng bạn.',

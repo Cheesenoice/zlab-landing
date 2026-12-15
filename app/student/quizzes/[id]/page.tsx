@@ -7,11 +7,10 @@ import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { EmptyState } from '@/components/portal/EmptyState';
 import { Modal } from '@/components/portal/Modal';
 import { PageHeader } from '@/components/portal/PageHeader';
-import { PortalShell } from '@/components/portal/PortalShell';
 import { StatStrip } from '@/components/portal/StatStrip';
 import { StatusBadge } from '@/components/portal/StatusBadge';
 import { localDate } from '@/lib/public/shared';
-import type { Quiz, QuizAttempt, SessionUser } from '@/lib/types/zlab';
+import type { Quiz, QuizAttempt } from '@/lib/types/zlab';
 
 type Question = { id: string; order_index: number; question_text: string; options: string[]; points: number };
 type ReviewQuestion = Question & {
@@ -42,7 +41,7 @@ function clock(seconds: number) {
 }
 
 export default function StudentQuizPage() {
-  return <Suspense fallback={<main className="portal-main"><p role="status">Đang tải đề…</p></main>}><QuizRoute /></Suspense>;
+  return <Suspense fallback={<p role="status">Đang tải đề…</p>}><QuizRoute /></Suspense>;
 }
 
 function QuizRoute() {
@@ -56,7 +55,6 @@ function QuizRoute() {
 function QuizWorkspace({ id, reviewing, attemptId }: { id: string; reviewing: boolean; attemptId: string | null }) {
   const api = `/api/student/quizzes/${encodeURIComponent(id)}`;
   const takeUrl = `${library}/${encodeURIComponent(id)}`;
-  const [user, setUser] = useState<SessionUser | null>(null);
   const [quiz, setQuiz] = useState<QuizHeader | null>(null);
   const [questions, setQuestions] = useState<Question[]>([]);
   const [hasSubmitted, setHasSubmitted] = useState(false);
@@ -80,11 +78,7 @@ function QuizWorkspace({ id, reviewing, attemptId }: { id: string; reviewing: bo
     const query = new URLSearchParams();
     if (reviewing) query.set('review', '1');
     if (attemptId !== null) query.set('attemptId', attemptId);
-    void Promise.all([fetch('/api/auth/me', options), fetch(query.size ? `${api}?${query}` : api, options)]).then(async ([auth, response]) => {
-      if (!auth.ok) throw new Error(errorFor(auth.status));
-      const identity = await auth.json() as { user: SessionUser };
-      if (controller.signal.aborted) return;
-      setUser(identity.user);
+    void fetch(query.size ? `${api}?${query}` : api, options).then(async (response) => {
       if (!response.ok) throw new Error(errorFor(response.status));
       if (reviewing) {
         const data = await response.json() as ReviewData;
@@ -159,7 +153,7 @@ function QuizWorkspace({ id, reviewing, attemptId }: { id: string; reviewing: bo
   const taking = quiz && question && startedAt !== null && !result;
 
   if (taking && quiz && question) {
-    return <main className="portal-public portal-width portal-public-main">
+    return <div>
       <PageHeader title={quiz.title} />
       <div className="portal-quiz">
         <div className="portal-quiz-toolbar">
@@ -207,7 +201,7 @@ function QuizWorkspace({ id, reviewing, attemptId }: { id: string; reviewing: bo
           <button type="button" className="portal-btn portal-btn-primary" disabled={pending} onClick={() => void submit()}>Xác nhận nộp bài</button>
         </div>
       </Modal>}
-    </main>;
+    </div>;
   }
 
   const content = <>
@@ -252,5 +246,5 @@ function QuizWorkspace({ id, reviewing, attemptId }: { id: string; reviewing: bo
         </div>
       </section>}
   </>;
-  return user ? <PortalShell user={user} section="STUDENT">{content}</PortalShell> : <main className="portal-main">{content}</main>;
+  return content;
 }

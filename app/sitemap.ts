@@ -7,7 +7,7 @@ export const dynamic = 'force-dynamic';
 export default function sitemap(): MetadataRoute.Sitemap {
   const origin = siteOrigin();
   return [
-    ...['/', '/schedule', '/tests', '/blog'].map((pathname) => ({ url: new URL(pathname, origin).href })),
+    ...['/', '/courses', '/schedule', '/tests', '/blog', '/contact'].map((pathname) => ({ url: new URL(pathname, origin).href })),
     ...publishedPosts().map((post) => ({
       url: new URL(`/blog/${encodeURIComponent(post.slug)}`, origin).href,
       lastModified: post.updated_at,

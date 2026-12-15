@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import LandingClient from '@/components/landing/LandingClient';
-import { landingSettings, latestPostPreviews, publicClasses } from '@/lib/public/data';
+import { landingSettings, latestPostPreviews, publicClasses, publicCourses, publicSampleTests } from '@/lib/public/data';
 
 export const dynamic = 'force-dynamic';
 
@@ -16,7 +16,11 @@ export function generateMetadata(): Metadata {
 
 export default function Home() {
   const { content } = landingSettings();
-  return <LandingClient content={content} classes={publicClasses()} posts={latestPostPreviews()} />;
+  return (
+    <LandingClient content={content} courses={publicCourses().slice(0, 3)}
+      classes={publicClasses().filter(({ status }) => status === 'OPEN').slice(0, 3)}
+      tests={publicSampleTests()} posts={latestPostPreviews()} />
+  );
 }
 
 

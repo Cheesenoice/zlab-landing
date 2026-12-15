@@ -5,10 +5,9 @@ import { ArrowUpRight } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { EmptyState } from '@/components/portal/EmptyState';
 import { PageHeader } from '@/components/portal/PageHeader';
-import { PortalShell } from '@/components/portal/PortalShell';
 import { StatStrip } from '@/components/portal/StatStrip';
 import { localDate } from '@/lib/public/shared';
-import type { ClassItem, SessionUser } from '@/lib/types/zlab';
+import type { ClassItem } from '@/lib/types/zlab';
 
 type Overview = {
   active_students: number;
@@ -30,7 +29,6 @@ const links = [
 ] as const;
 
 export default function AdminPage() {
-  const [user, setUser] = useState<SessionUser | null>(null);
   const [data, setData] = useState<Overview | null>(null);
   const [openClasses, setOpenClasses] = useState(0);
   const [error, setError] = useState(false);
@@ -43,9 +41,6 @@ export default function AdminPage() {
       if (!response.ok) throw new Error();
       return response.json() as Promise<T>;
     };
-    void read<{ user: SessionUser }>('/api/auth/me').then((value) => setUser(value.user)).catch(() => {
-      if (!controller.signal.aborted) setError(true);
-    });
     void Promise.all([
       read<Overview>('/api/admin/overview'),
       read<{ classes: Pick<ClassItem, 'status'>[] }>('/api/admin/classes'),
@@ -87,5 +82,5 @@ export default function AdminPage() {
         </section>
       </>}
   </>;
-  return user ? <PortalShell user={user} section="ADMIN">{content}</PortalShell> : <main className="portal-main">{content}</main>;
+  return content;
 }

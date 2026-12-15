@@ -5,10 +5,9 @@ import { useEffect, useState } from 'react';
 import { EmptyState } from '@/components/portal/EmptyState';
 import { MarkdownView } from '@/components/portal/MarkdownView';
 import { PageHeader } from '@/components/portal/PageHeader';
-import { PortalShell } from '@/components/portal/PortalShell';
 import { StatusBadge } from '@/components/portal/StatusBadge';
 import { localDate } from '@/lib/public/shared';
-import type { ClassItem, Material, SessionUser } from '@/lib/types/zlab';
+import type { ClassItem, Material } from '@/lib/types/zlab';
 
 type EnrolledClass = ClassItem & { course_title: string; teacher_name: string; materials: Material[] };
 const labels: Record<Material['type'], string> = { LESSON: 'Bài học', THEORY: 'Lý thuyết', HOMEWORK: 'Bài tập', FILE: 'Tệp đính kèm' };
@@ -23,7 +22,6 @@ function safeFileUrl(value: string | null) {
 }
 
 export default function StudentClasses() {
-  const [user, setUser] = useState<SessionUser | null>(null);
   const [classes, setClasses] = useState<EnrolledClass[] | null>(null);
   const [error, setError] = useState(false);
   const [reload, setReload] = useState(0);
@@ -31,10 +29,11 @@ export default function StudentClasses() {
   useEffect(() => {
     const controller = new AbortController();
     const options = { signal: controller.signal, cache: 'no-store' } as const;
-    void Promise.all([fetch('/api/auth/me', options), fetch('/api/student/classes', options)]).then(async ([auth, response]) => {
-      if (!auth.ok || !response.ok) throw new Error();
-      const [identity, result] = await Promise.all([auth.json(), response.json()]) as [{ user: SessionUser }, { classes: EnrolledClass[] }];
-      if (!controller.signal.aborted) { setUser(identity.user); setClasses(result.classes); }
+    void fetch('/api/student/classes', options).then(async (response) => {
+      if (!response.ok) throw new Error();
+      const result = await response.json() as { classes: EnrolledClass[] };
+      if (controller.signal.aborted) return;
+      setClasses(result.classes);
     }).catch(() => { if (!controller.signal.aborted) setError(true); });
     return () => controller.abort();
   }, [reload]);
@@ -87,5 +86,5 @@ export default function StudentClasses() {
         </details>
       </article>)}</div>}
   </>;
-  return user ? <PortalShell user={user} section="STUDENT">{content}</PortalShell> : <main className="portal-main">{content}</main>;
+  return content;
 }

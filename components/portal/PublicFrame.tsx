@@ -1,10 +1,12 @@
 import Link from 'next/link';
-import { MapPin, Menu, MessageCircle, Phone } from 'lucide-react';
+import { MapPin, MessageCircle, Phone } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { landingSettings } from '@/lib/public/data';
+import { PublicMenu } from './PublicMenu';
 
 const links = [
-  ['/schedule', 'Lịch học'], ['/tests', 'Kho đề mẫu'], ['/blog', 'Bài viết'], ['/login', 'Đăng nhập'],
+  ['/courses', 'Khóa học'], ['/schedule', 'Lịch học'], ['/tests', 'Luyện đề'],
+  ['/blog', 'Bài viết'], ['/contact', 'Liên hệ'], ['/login', 'Đăng nhập'],
 ] as const;
 
 export function PublicFrame({ children, current }: { children: ReactNode; current?: string }) {
@@ -24,17 +26,14 @@ export function PublicFrame({ children, current }: { children: ReactNode; curren
         <div className="portal-width">
           <Link className="portal-brand" href="/" aria-label="ZLAB, trang chủ"><img src="/assets/logo.avif" alt="" /><span>ZLAB</span></Link>
           <nav className="portal-public-desktop-nav" aria-label="Menu chính">{navigation}</nav>
-          <details className="portal-public-mobile-menu">
-            <summary className="portal-icon-button" aria-label="Menu chính"><Menu size={22} aria-hidden="true" /></summary>
-            <nav aria-label="Menu chính">{navigation}</nav>
-          </details>
+          <PublicMenu links={links} current={current} />
         </div>
       </header>
       <main className="portal-width portal-public-main" id="public-main" tabIndex={-1}>{children}</main>
       <footer className="portal-public-footer">
         <div className="portal-width">
           <div>
-            <strong>ZLAB · Anh ngữ tại Nhà Bè</strong>
+            <strong>ZLAB Anh ngữ tại Nhà Bè</strong>
             <address className="portal-footer-contact">
               <p><MapPin size={16} aria-hidden="true" /> {address}</p>
               <div>

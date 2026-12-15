@@ -2,8 +2,8 @@
 
 import * as Dialog from '@radix-ui/react-dialog';
 import {
-  BookOpen, ChartNoAxesColumn, ChevronLeft, ChevronRight, ClipboardList, GraduationCap,
-  House, LayoutDashboard, LogOut, Menu, Settings, Users, X,
+  BookOpen, CalendarDays, ChartNoAxesColumn, ChevronLeft, ChevronRight, ClipboardList, GraduationCap,
+  House, LayoutDashboard, LogOut, Menu, MessageSquare, NotebookPen, Settings, Users, Workflow, X,
 } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
@@ -15,23 +15,28 @@ import { Toast } from './Toast';
 const navigation = {
   ADMIN: [
     { href: '/admin', label: 'Tổng quan', icon: LayoutDashboard },
-    { href: '/admin/users', label: 'Tài khoản', icon: Users },
+    { href: '/admin/timetable', label: 'Lịch giảng dạy', icon: CalendarDays },
     { href: '/admin/classes', label: 'Khóa & Lớp học', icon: GraduationCap },
+    { href: '/admin/users', label: 'Tài khoản', icon: Users },
+    { href: '/admin/leads', label: 'Tư vấn & Leads', icon: MessageSquare },
     { href: '/admin/posts', label: 'Bài viết SEO', icon: BookOpen },
+    { href: '/admin/integrations', label: 'Tự động hóa', icon: Workflow },
     { href: '/admin/cms', label: 'Cài đặt Trang chủ', icon: Settings },
   ],
   TEACHER: [
     { href: '/teacher', label: 'Tổng quan', icon: LayoutDashboard },
     { href: '/teacher/classes', label: 'Lớp phụ trách', icon: GraduationCap },
-    { href: '/teacher/quizzes', label: 'Kho đề & Bài tập', icon: ClipboardList },
+    { href: '/teacher/assignments', label: 'Giao bài Classroom', icon: NotebookPen },
+    { href: '/teacher/quizzes', label: 'Kho đề & Luyện thi', icon: ClipboardList },
   ],
   STUDENT: [
-    { href: '/student', label: 'Góc học viên', icon: GraduationCap },
-    { href: '/student/classes', label: 'Lớp & Tài liệu', icon: BookOpen },
-    { href: '/student/quizzes', label: 'Làm bài & Kho đề', icon: ClipboardList },
-    { href: '/student/reports', label: 'Điểm danh & Báo cáo', icon: ChartNoAxesColumn },
+    { href: '/student', label: 'Góc học viên', mobileLabel: 'Tổng quan', icon: House },
+    { href: '/student/classes', label: 'Lớp & Tài liệu', mobileLabel: 'Lớp học', icon: BookOpen },
+    { href: '/student/assignments', label: 'Bài tập lớp', mobileLabel: 'Bài tập', icon: NotebookPen },
+    { href: '/student/quizzes', label: 'Luyện đề IELTS', mobileLabel: 'Luyện đề', icon: ClipboardList },
+    { href: '/student/reports', label: 'Điểm danh & Báo cáo', mobileLabel: 'Báo cáo', icon: ChartNoAxesColumn },
   ],
-} satisfies Record<UserRole, { href: string; label: string; icon: typeof House }[]>;
+} satisfies Record<UserRole, { href: string; label: string; mobileLabel?: string; icon: typeof House }[]>;
 
 export function PortalShell({ children, user, section }: { children: ReactNode; user: SessionUser; section: UserRole }) {
   const pathname = usePathname();
@@ -56,13 +61,15 @@ export function PortalShell({ children, user, section }: { children: ReactNode; 
     }
   }
 
+  const home = navigation[section][0].href;
+  const activeLink = (href: string) => pathname === href || (href !== home && pathname.startsWith(href + '/'));
+
   function nav(compact = false) {
     return (
       <nav className="portal-side-nav" aria-label="Điều hướng tài khoản">
-        {navigation[section].map(({ href, label, icon: Icon }, index) => {
-          const current = pathname === href || (index > 0 && pathname.startsWith(href + '/'));
+        {navigation[section].map(({ href, label, icon: Icon }) => {
           return (
-            <Link key={href} href={href} aria-current={current ? 'page' : undefined} aria-label={label}
+            <Link key={href} href={href} aria-current={activeLink(href) ? 'page' : undefined} aria-label={label}
               title={compact ? label : undefined} onClick={() => setDrawer(false)}>
               <Icon size={19} aria-hidden="true" /><span>{label}</span>
             </Link>
@@ -75,10 +82,8 @@ export function PortalShell({ children, user, section }: { children: ReactNode; 
     );
   }
 
-  const home = section === 'ADMIN' ? '/admin' : section === 'TEACHER' ? '/teacher' : '/student';
-
   return (
-    <div className="portal-shell" data-collapsed={collapsed}>
+    <div className="portal-shell" data-collapsed={collapsed} data-section={section}>
       <a href="#portal-main" className="skip">Đến nội dung</a>
       <aside className="portal-sidebar">
         <Link href={home} className="portal-brand" aria-label="ZLAB"><img src="/assets/logo.avif" alt="" /><span>ZLAB</span></Link>
@@ -109,6 +114,15 @@ export function PortalShell({ children, user, section }: { children: ReactNode; 
         </header>
         <main id="portal-main" className="portal-main" tabIndex={-1}>{children}</main>
       </div>
+      {section === 'STUDENT' && (
+        <nav className="portal-bottom-nav" aria-label="Điều hướng nhanh">
+          {navigation.STUDENT.map(({ href, mobileLabel, icon: Icon }) => (
+            <Link key={href} href={href} aria-current={activeLink(href) ? 'page' : undefined}>
+              <Icon size={20} aria-hidden="true" /><span>{mobileLabel}</span>
+            </Link>
+          ))}
+        </nav>
+      )}
       <Toast message={error} tone="error" onDismiss={clearError} />
     </div>
   );

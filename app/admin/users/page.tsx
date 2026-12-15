@@ -5,11 +5,10 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { EmptyState } from '@/components/portal/EmptyState';
 import { Modal } from '@/components/portal/Modal';
 import { PageHeader } from '@/components/portal/PageHeader';
-import { PortalShell } from '@/components/portal/PortalShell';
 import { StatusBadge } from '@/components/portal/StatusBadge';
 import { Toast } from '@/components/portal/Toast';
 import { fold } from '@/lib/public/editorial';
-import type { SessionUser, User, UserRole } from '@/lib/types/zlab';
+import type { User, UserRole } from '@/lib/types/zlab';
 
 type Account = Omit<User, 'password_hash'>;
 type DialogState = { mode: 'create' } | { mode: 'edit' | 'password' | 'status' | 'delete'; user: Account };
@@ -18,7 +17,6 @@ const titles = { create: 'Tạo tài khoản', edit: 'Sửa tài khoản', passw
 const endpoint = '/api/admin/users';
 
 export default function UsersPage() {
-  const [session, setSession] = useState<SessionUser | null>(null);
   const [users, setUsers] = useState<Account[] | null>(null);
   const [role, setRole] = useState<UserRole | ''>('');
   const [search, setSearch] = useState('');
@@ -32,13 +30,12 @@ export default function UsersPage() {
 
   useEffect(() => {
     const controller = new AbortController();
-    void Promise.all([fetch('/api/auth/me', { signal: controller.signal }), fetch(endpoint, { signal: controller.signal, cache: 'no-store' })])
-      .then(async ([auth, response]) => {
-        if (!auth.ok || !response.ok) throw new Error();
-        const [identity, accounts] = await Promise.all([auth.json(), response.json()]) as [{ user: SessionUser }, { users: Account[] }];
-        setSession(identity.user);
-        setUsers(accounts.users);
-      }).catch(() => { if (!controller.signal.aborted) setLoadError(true); });
+    void fetch(endpoint, { signal: controller.signal, cache: 'no-store' }).then(async (response) => {
+      if (!response.ok) throw new Error();
+      const accounts = await response.json() as { users: Account[] };
+      if (controller.signal.aborted) return;
+      setUsers(accounts.users);
+    }).catch(() => { if (!controller.signal.aborted) setLoadError(true); });
     return () => controller.abort();
   }, [reload]);
 
@@ -148,5 +145,5 @@ export default function UsersPage() {
     </Modal>}
     <Toast message={notice} onDismiss={dismiss} />
   </>;
-  return session ? <PortalShell section="ADMIN" user={session}>{content}</PortalShell> : <main className="portal-main">{content}</main>;
+  return content;
 }

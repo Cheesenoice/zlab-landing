@@ -8,11 +8,10 @@ import { EmptyState } from '@/components/portal/EmptyState';
 import { MarkdownView } from '@/components/portal/MarkdownView';
 import { Modal } from '@/components/portal/Modal';
 import { PageHeader } from '@/components/portal/PageHeader';
-import { PortalShell } from '@/components/portal/PortalShell';
 import { StatusBadge } from '@/components/portal/StatusBadge';
 import { Toast } from '@/components/portal/Toast';
 import { localDate } from '@/lib/public/shared';
-import type { AttendanceRecord, AttendanceSession, ClassItem, Material, ProgressReport, SessionUser } from '@/lib/types/zlab';
+import type { AttendanceRecord, AttendanceSession, ClassItem, Material, ProgressReport } from '@/lib/types/zlab';
 
 type RosterMember = { student_id: string; full_name: string };
 type Session = AttendanceSession & { records: AttendanceRecord[] };
@@ -55,7 +54,6 @@ export default function ClassWorkspacePage() {
 }
 
 function Workspace({ id }: { id: string }) {
-  const [user, setUser] = useState<SessionUser | null>(null);
   const [data, setData] = useState<Detail | null>(null);
   const [tab, setTab] = useState<(typeof tabs)[number]>('Điểm danh');
   const [error, setError] = useState('');
@@ -66,10 +64,7 @@ function Workspace({ id }: { id: string }) {
   useEffect(() => {
     const controller = new AbortController();
     const init = { signal: controller.signal };
-    void Promise.all([
-      requestJson<{ user: SessionUser }>('/api/auth/me', init),
-      requestJson<Detail>(`/api/teacher/classes/${encodeURIComponent(id)}`, init),
-    ]).then(([identity, detail]) => { setUser(identity.user); setData(detail); })
+    void requestJson<Detail>(`/api/teacher/classes/${encodeURIComponent(id)}`, init).then(setData)
       .catch((reason: unknown) => { if (!controller.signal.aborted) setError(errorText(reason)); });
     return () => controller.abort();
   }, [id, retry]);
@@ -99,7 +94,7 @@ function Workspace({ id }: { id: string }) {
       </>}
     <Toast message={notice} onDismiss={dismiss} />
   </>;
-  return user ? <PortalShell user={user} section="TEACHER">{content}</PortalShell> : <main className="portal-main">{content}</main>;
+  return content;
 }
 
 const attendanceChoices = [

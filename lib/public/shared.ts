@@ -25,6 +25,26 @@ export interface PublicClass {
   status: 'OPEN' | 'ONGOING';
 }
 
+export interface PublicCourse {
+  id: string;
+  code: string;
+  title: string;
+  category: CourseCategory;
+  level_label: string;
+  description: string | null;
+  duration_text: string | null;
+  tuition_fee: number | null;
+  open_class_count: number;
+  open_seat_count: number;
+}
+
+export interface PublicSampleTest {
+  id: string;
+  title: string;
+  duration_minutes: number;
+  question_count: number;
+}
+
 export interface LandingContent {
   note: string;
   title: string;
@@ -35,6 +55,8 @@ export interface LandingContent {
   zaloUrl: string;
   facebookUrl?: string;
   address: string;
+  hours?: string;
+  mapUrl?: string;
 }
 
 export interface PublicPostPreview {

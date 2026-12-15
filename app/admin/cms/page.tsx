@@ -5,9 +5,7 @@ import Link from 'next/link';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { EmptyState } from '@/components/portal/EmptyState';
 import { PageHeader } from '@/components/portal/PageHeader';
-import { PortalShell } from '@/components/portal/PortalShell';
 import { Toast } from '@/components/portal/Toast';
-import type { SessionUser } from '@/lib/types/zlab';
 
 type Settings = Record<string, unknown>;
 type FormState = Record<'note' | 'title' | 'lead' | 'announcement' | 'phone' | 'zalo' | 'address' | 'facebook' | 'seoTitle' | 'seoDescription', string>;
@@ -42,7 +40,6 @@ function isWebUrl(value: string) {
 }
 
 export default function CmsPage() {
-  const [session, setSession] = useState<SessionUser | null>(null);
   const [settings, setSettings] = useState<Settings | null>(null);
   const [form, setForm] = useState<FormState | null>(null);
   const [pending, setPending] = useState(false);
@@ -54,13 +51,11 @@ export default function CmsPage() {
 
   useEffect(() => {
     const controller = new AbortController();
-    void Promise.all([
-      fetch('/api/auth/me', { signal: controller.signal }),
-      fetch(endpoint, { cache: 'no-store', signal: controller.signal }),
-    ]).then(async ([auth, response]) => {
-      if (!auth.ok || !response.ok) throw new Error();
-      const [identity, result] = await Promise.all([auth.json(), response.json()]) as [{ user: SessionUser }, { site_settings: Settings }];
-      setSession(identity.user); setSettings(result.site_settings); setForm(formValue(result.site_settings));
+    void fetch(endpoint, { cache: 'no-store', signal: controller.signal }).then(async (response) => {
+      if (!response.ok) throw new Error();
+      const result = await response.json() as { site_settings: Settings };
+      if (controller.signal.aborted) return;
+      setSettings(result.site_settings); setForm(formValue(result.site_settings));
     }).catch(() => { if (!controller.signal.aborted) setLoadError(true); });
     return () => controller.abort();
   }, [reload]);
@@ -122,5 +117,5 @@ export default function CmsPage() {
       </form>}
     <Toast message={notice} onDismiss={dismiss} />
   </>;
-  return session ? <PortalShell section="ADMIN" user={session}>{content}</PortalShell> : <main className="portal-main">{content}</main>;
+  return content;
 }

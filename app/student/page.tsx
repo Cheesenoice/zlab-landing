@@ -5,10 +5,10 @@ import { ArrowUpRight, BookOpen, ClipboardList, GraduationCap } from 'lucide-rea
 import { useEffect, useState } from 'react';
 import { EmptyState } from '@/components/portal/EmptyState';
 import { PageHeader } from '@/components/portal/PageHeader';
-import { PortalShell } from '@/components/portal/PortalShell';
+import { usePortalUser } from '@/components/portal/PortalUserContext';
 import { StatStrip } from '@/components/portal/StatStrip';
 import { localDate } from '@/lib/public/shared';
-import type { ClassItem, Material, QuizAttempt, SessionUser } from '@/lib/types/zlab';
+import type { ClassItem, Material, QuizAttempt } from '@/lib/types/zlab';
 
 type RecentMaterial = Pick<Material, 'id' | 'title' | 'type' | 'due_date'> & { class_name: string };
 type Attempt = Pick<QuizAttempt, 'id' | 'quiz_id' | 'score' | 'max_score' | 'submitted_at'> & { quiz_title: string };
@@ -22,7 +22,7 @@ type Dashboard = {
 };
 
 export default function StudentDashboard() {
-  const [user, setUser] = useState<SessionUser | null>(null);
+  const user = usePortalUser();
   const [dashboard, setDashboard] = useState<Dashboard | null>(null);
   const [error, setError] = useState(false);
   const [reload, setReload] = useState(0);
@@ -30,10 +30,11 @@ export default function StudentDashboard() {
   useEffect(() => {
     const controller = new AbortController();
     const options = { signal: controller.signal, cache: 'no-store' } as const;
-    void Promise.all([fetch('/api/auth/me', options), fetch('/api/student/dashboard', options)]).then(async ([auth, response]) => {
-      if (!auth.ok || !response.ok) throw new Error();
-      const [identity, data] = await Promise.all([auth.json(), response.json()]) as [{ user: SessionUser }, Dashboard];
-      if (!controller.signal.aborted) { setUser(identity.user); setDashboard(data); }
+    void fetch('/api/student/dashboard', options).then(async (response) => {
+      if (!response.ok) throw new Error();
+      const data = await response.json() as Dashboard;
+      if (controller.signal.aborted) return;
+      setDashboard(data);
     }).catch(() => { if (!controller.signal.aborted) setError(true); });
     return () => controller.abort();
   }, [reload]);
@@ -49,7 +50,7 @@ export default function StudentDashboard() {
     ...dashboard.recent_materials.filter((material) => !dashboard.recent_homework.some(({ id }) => id === material.id))].slice(0, 5) : [];
 
   const content = <>
-    <PageHeader title="Góc học viên" description={user ? `Chào ${user.full_name}. Xem lớp học, bài tập và kết quả gần đây của bạn.` : 'Xem lớp học, bài tập và kết quả gần đây.'}
+    <PageHeader title="Góc học viên" description={`Chào ${user.full_name}. Xem lớp học, bài tập và kết quả gần đây của bạn.`}
       action={<Link href="/student/reports" className="portal-btn portal-btn-ghost">Báo cáo học tập <ArrowUpRight size={17} /></Link>} />
     {error ? <EmptyState title="Chưa tải được góc học viên" action={<button type="button" className="portal-btn portal-btn-secondary" onClick={() => { setError(false); setReload((n) => n + 1); }}>Tải lại</button>} />
       : !dashboard ? <p className="portal-muted" role="status">Đang tải dữ liệu học tập…</p>
@@ -91,5 +92,5 @@ export default function StudentDashboard() {
         </div>
       </>}
   </>;
-  return user ? <PortalShell user={user} section="STUDENT">{content}</PortalShell> : <main className="portal-main">{content}</main>;
+  return content;
 }

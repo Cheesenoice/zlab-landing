@@ -6,12 +6,11 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { EmptyState } from '@/components/portal/EmptyState';
 import { Modal } from '@/components/portal/Modal';
 import { PageHeader } from '@/components/portal/PageHeader';
-import { PortalShell } from '@/components/portal/PortalShell';
 import { StatusBadge } from '@/components/portal/StatusBadge';
 import { Toast } from '@/components/portal/Toast';
 import { fold } from '@/lib/public/editorial';
 import { localDate } from '@/lib/public/shared';
-import type { ClassItem, Quiz, QuizAttempt, QuizQuestion, SessionUser } from '@/lib/types/zlab';
+import type { ClassItem, Quiz, QuizAttempt, QuizQuestion } from '@/lib/types/zlab';
 
 type QuizRow = Omit<Quiz, 'is_published' | 'is_sample'> & {
   is_published: number | boolean; is_sample: number | boolean; question_count: number;
@@ -97,7 +96,6 @@ function initialEditor(quiz?: QuizRow, questions: QuizQuestion[] = []): Editor {
 }
 
 export default function TeacherQuizzes() {
-  const [user, setUser] = useState<SessionUser | null>(null);
   const [items, setItems] = useState<{ managed: QuizRow[]; publicSamples: QuizRow[]; classes: ClassChoice[] } | null>(null);
   const [scope, setScope] = useState('');
   const [search, setSearch] = useState('');
@@ -125,13 +123,11 @@ export default function TeacherQuizzes() {
     const controller = new AbortController();
     const options = { signal: controller.signal };
     void Promise.all([
-      read<{ user: SessionUser }>('/api/auth/me', options),
       read<{ quizzes: QuizRow[] }>(endpoint, options),
       read<{ classes: ClassChoice[] }>('/api/teacher/classes', options),
       read<{ quizzes: QuizRow[] }>('/api/public/landing', options).catch(() => ({ quizzes: [] })),
-    ]).then(([identity, managed, classes, publicData]) => {
+    ]).then(([managed, classes, publicData]) => {
       if (controller.signal.aborted) return;
-      setUser(identity.user);
       setItems({ managed: managed.quizzes, publicSamples: publicData.quizzes, classes: classes.classes });
     }).catch((reason: unknown) => { if (!controller.signal.aborted) setLoadError(reason instanceof Error ? reason.message : 'Chưa tải được kho đề.'); });
     return () => controller.abort();
@@ -386,5 +382,5 @@ export default function TeacherQuizzes() {
     </Modal>}
     <Toast message={notice} onDismiss={dismiss} />
   </>;
-  return user ? <PortalShell section="TEACHER" user={user}>{content}</PortalShell> : <main className="portal-main">{content}</main>;
+  return content;
 }

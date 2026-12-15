@@ -1,63 +1,190 @@
 'use client';
-import {useEffect,useRef,useState} from 'react';
-import {AnimatePresence,motion,MotionConfig,useReducedMotion} from 'motion/react';
-import * as Dialog from '@radix-ui/react-dialog';
-import {ArrowUpRight,ArrowRight,ArrowDown,Menu,X,Phone,MessageCircle,MapPin,ChevronRight,Plus,Check,MoveUpRight,CalendarDays,Clock,Expand,Sparkles,Pause,Play} from 'lucide-react';
-import {Button} from '@/components/ui/button';
-import {LearningPath,StudyHub} from '@/components/learning-explore';
-import {AchievementShowcase} from '@/components/achievement-showcase';
-import { formatTuition, localDate, remainingSeats, type LandingContent, type PublicClass, type PublicPostPreview } from '@/lib/public/shared';
 
-import {Accordion,AccordionItem,AccordionTrigger,AccordionContent} from '@/components/ui/accordion';
-const goals=[{label:'Chinh phục IELTS',mark:'Go',title:'Từ nền tảng đến IELTS.',copy:'IELTS Zero, Foundation, Pre-IELTS và IELTS. Trao đổi trình độ hiện tại để tìm điểm bắt đầu phù hợp.',tags:['IELTS Zero','Foundation','Pre-IELTS','IELTS']},{label:'Vững tiếng Anh',mark:'Aa',title:'Tự tin hơn với tiếng Anh.',copy:'Củng cố ngữ pháp, kiến thức THCS–THPT, luyện giao tiếp hoặc chuẩn bị chứng chỉ Cambridge KET.',tags:['THCS–THPT','Giao tiếp','Cambridge KET']},{label:'Học tốt trên lớp',mark:'x+y',title:'Gỡ phần khó. Vững kiến thức.',copy:'Tham khảo lớp Toán và Ngữ văn khối 6–9, các lớp củng cố và nâng cao theo nhu cầu.',tags:['Toán 6–9','Ngữ văn 6–9','Củng cố & nâng cao']}];
-const courses=[{mark:'Aa',name:'IELTS & Cambridge',label:'Cho mục tiêu chứng chỉ',copy:'Xây nền tảng, làm quen dạng bài và chuẩn bị cho chứng chỉ tiếng Anh.',items:['IELTS Zero / Foundation','Pre-IELTS / IELTS','Cambridge KET'],color:'periwinkle'},{mark:'En',name:'Tiếng Anh phổ thông',label:'Cho nền tảng vững vàng',copy:'Củng cố kiến thức và rèn kỹ năng tiếng Anh theo trình độ người học.',items:['Tiếng Anh THCS & THPT','Ngữ pháp theo trình độ','Tiếng Anh giao tiếp'],color:'butter'},{mark:'x+y',name:'Toán & Ngữ văn',label:'Cho những bài học trên lớp',copy:'Ôn phần chưa vững, củng cố nền tảng và học nâng cao theo nhu cầu.',items:['Toán khối 6–9','Ngữ văn khối 6–9','Các lớp bổ trợ nền tảng'],color:'rose'}];
+import Link from 'next/link';
+import { CalendarDays, Clock3, MapPin, MessageCircle, Phone } from 'lucide-react';
+import { AchievementShowcase } from '@/components/achievement-showcase';
+import { ConsultationModal } from '@/components/portal/ConsultationModal';
+import { PublicMenu } from '@/components/portal/PublicMenu';
+import { consultationCourse } from '@/lib/public/consultation';
+import {
+  formatTuition, localDate, remainingSeats,
+  type LandingContent, type PublicClass, type PublicCourse, type PublicPostPreview, type PublicSampleTest,
+} from '@/lib/public/shared';
 
-const faq=[['Chưa biết trình độ thì chọn lớp nào?','Hãy trao đổi với ZLAB về kiến thức hiện tại, phần bạn thấy khó và mục tiêu học tập. Trung tâm sẽ tư vấn nhóm lớp phù hợp.'],['Học phí của mỗi lớp là bao nhiêu?','Nhắn ZLAB để nhận học phí hiện hành, thời lượng khóa học và thông tin các khoản đi kèm của lớp bạn quan tâm.'],['ZLAB có những môn học nào?','Các lớp được giới thiệu gồm IELTS, Cambridge KET, tiếng Anh phổ thông, ngữ pháp và giao tiếp, Toán và Ngữ văn.'],['Trung tâm nằm ở đâu?','1914 Huỳnh Tấn Phát, xã Nhà Bè, Thành phố Hồ Chí Minh. Điện thoại / Zalo: 0768 939 169.']];
-const nav=[['Chương trình','#chuong-trinh'],['Lịch học','/schedule'],['Kho đề mẫu','/tests'],['Bài viết','/blog'],['Đăng nhập','/login']];
-function Consult({children='Nhận tư vấn lớp học',variant='default',onClick}:{children?:React.ReactNode;variant?:'default'|'secondary'|'outline';onClick?:()=>void}){return <Button asChild variant={variant}><a href="#lien-he" onClick={onClick}>{children}<ArrowUpRight size={18}/></a></Button>}
-export default function LandingClient({content,classes,posts}:{content:LandingContent;classes:PublicClass[];posts:PublicPostPreview[]}){const [paused,setPaused]=useState(false);const [goal,setGoal]=useState(0);const [menu,setMenu]=useState(false);const [interest,setInterest]=useState('');const [bar,setBar]=useState(false);const heroAction=useRef<HTMLDivElement>(null);const contact=useRef<HTMLElement>(null);const reduced=useReducedMotion();
-useEffect(()=>{const visible=new Set<Element>();const observer=new IntersectionObserver(entries=>{entries.forEach(e=>e.isIntersecting?visible.add(e.target):visible.delete(e.target));setBar(visible.size===0)},{threshold:.15});[heroAction.current,contact.current].forEach(el=>el&&observer.observe(el));return()=>observer.disconnect()},[]);
+const navigation = [
+  ['/courses', 'Khóa học'],
+  ['/schedule', 'Lịch học'],
+  ['/tests', 'Luyện đề'],
+  ['/blog', 'Bài viết'],
+  ['/login', 'Đăng nhập'],
+] as const;
 
-useEffect(()=>{const elements=document.querySelectorAll<HTMLElement>('[data-ambient]');const active=new Set<Element>();const sync=()=>elements.forEach(el=>el.classList.toggle('motion-active',active.has(el)&&!document.hidden&&(!reduced||el.matches('.ticker,.sticker-row,.visual-sticker,.pink-sticker'))));const observer=new IntersectionObserver(entries=>{entries.forEach(e=>e.isIntersecting?active.add(e.target):active.delete(e.target));sync()},{threshold:.05});elements.forEach(el=>observer.observe(el));document.addEventListener('visibilitychange',sync);sync();return()=>{observer.disconnect();document.removeEventListener('visibilitychange',sync);elements.forEach(el=>el.classList.remove('motion-active'))}},[reduced]);
-return <MotionConfig reducedMotion="user"><a className="skip" href="#main">Đến nội dung</a><header className="site-header"><div className="site-header-inner"><a className="brand" href="#main"><img src="/assets/logo.avif" alt="Logo ZLAB"/><span>ZLAB<small>Anh ngữ tại Nhà Bè</small></span></a><nav className="desktop-nav" aria-label="Menu chính">{nav.map(([label,url])=><a href={url} key={url}>{label}</a>)}<Consult>Nhận tư vấn</Consult></nav><Dialog.Root open={menu} onOpenChange={setMenu}><Dialog.Trigger asChild><button className="menu-button" aria-label="Mở menu"><Menu/></button></Dialog.Trigger><Dialog.Portal><Dialog.Overlay className="dialog-overlay"/><Dialog.Content className="menu-panel"><Dialog.Title className="text-2xl font-bold">Đi cùng ZLAB</Dialog.Title><Dialog.Description className="mt-2 text-sm text-muted-foreground">Tìm lớp học cho mục tiêu của bạn.</Dialog.Description><Dialog.Close className="modal-close" aria-label="Đóng menu"><X/></Dialog.Close><nav className="mobile-nav">{nav.map(([label,url])=><a href={url} key={url} onClick={()=>setMenu(false)}>{label}<ArrowUpRight/></a>)}<Consult onClick={()=>setMenu(false)}/></nav></Dialog.Content></Dialog.Portal></Dialog.Root></div></header>
-<main id="main"><section className="hero shell"><div className="hero-location"><MapPin size={14}/> Nhà Bè, TP. Hồ Chí Minh <a href="#chuong-trinh">Tìm lớp của bạn <ArrowDown size={14}/></a></div><div className="hero-stage"><div className="hero-text"><motion.div initial={false} animate={{opacity:1,y:0}} transition={{duration:.65}}><p className="hero-note">{content.note}</p><h1>{content.title.split(/\r?\n/).map((line,i)=><span className="landing-hero-line" key={i}>{line}</span>)}</h1><p className="hero-lead">{content.lead}</p><div ref={heroAction} className="hero-action" data-ambient><Consult variant="secondary"/></div></motion.div><div className="sticker-row" data-ambient aria-hidden="true"><span>Make it happen <Sparkles size={14}/></span><span>Hi, future me!</span></div><div className="hero-bottom"><span>IELTS / KET / English</span><span>Toán & Ngữ văn</span></div></div><div className="hero-visual"><div className="hero-orbit"/><span className="visual-word" data-ambient aria-hidden="true">You <br/>got this.</span><motion.a className="hero-poster" href="#hoc-vien" initial={false} animate={{opacity:1,rotate:3,y:0}} transition={{duration:.8,delay:.15}} whileHover={{rotate:0}}><img src="/assets/kieu-phung.jpg" alt="Kiều Phụng đạt IELTS 7.0, poster ZLAB" fetchPriority="high"/></motion.a><span className="visual-sticker" data-ambient>Real effort.<br/>Real progress.<ArrowUpRight size={23}/></span></div></div></section>
-<div className="ticker" data-ambient data-paused={paused}><div className="ticker-track" aria-hidden="true">{Array.from({length:3},(_,i)=><span key={i}>{content.announcement} <Plus/> IELTS <Plus/> English <Plus/> Toán & Văn <Plus/></span>)}</div><button className="motion-toggle" onClick={()=>setPaused(v=>!v)} aria-pressed={paused} aria-label={paused?'Bật dòng chữ chạy':'Tạm dừng dòng chữ chạy'}>{paused?<Play size={16}/>:<Pause size={16}/>}</button></div>
-<section className="section shell" id="muc-tieu"><div className="section-head"><h2>Mục tiêu của bạn.<br/>Điểm bắt đầu ở đây.</h2><p>Chọn điều bạn đang cần.<br/>Cùng ZLAB tìm hướng học phù hợp.</p></div><div className="goal-grid"><div className="goal-options" role="group" aria-label="Mục tiêu học tập">{goals.map((g,i)=><button key={g.label} aria-pressed={goal===i} onClick={()=>setGoal(i)} className={goal===i?'selected':''}><span className="lettermark">{i===0?<MoveUpRight size={30}/>:g.mark}</span>{g.label}<ChevronRight size={18}/></button>)}</div><div className="goal-panel" aria-live="polite"><AnimatePresence mode="wait" initial={false}><motion.div key={goal} initial={{opacity:0,y:reduced?0:8}} animate={{opacity:1,y:0}} exit={{opacity:0}} transition={{duration:.16}}><h3>{goals[goal].title}</h3><p>{goals[goal].copy}</p><div className="tag-row">{goals[goal].tags.map(t=><span key={t}>{t}</span>)}</div><Consult onClick={()=>setInterest(goals[goal].label)}>Hỏi về mục tiêu này</Consult></motion.div></AnimatePresence><Sparkles className="goal-spark" aria-hidden="true"/></div></div></section>
-<section className="study-story shell"><div className="study-image"><img src="/assets/study-campaign.webp" alt="Minh họa AI: nhóm bạn trẻ cùng học tiếng Anh" loading="lazy"/><span className="image-note">Hình campaign minh họa bằng AI</span></div><div className="study-copy"><h2>Tiếng Anh để thi.<br/>Và để bước ra thế giới.</h2><p>Một câu nói trôi chảy hơn. Một bài đọc bớt khó. Một mục tiêu mới dám đặt ra. Việc học có thể bắt đầu từ những điều rất gần bạn.</p><div className="study-topics"><span>Học cho kỳ thi</span><span>Học để giao tiếp</span><span>Học vì chính bạn</span></div><a href="#chuong-trinh">Tìm chương trình của bạn <ArrowRight size={18}/></a></div></section><section className="section courses shell" id="chuong-trinh"><div className="section-head"><h2>Chọn môn bạn cần.<br/>Bật mode học tập.</h2><p>Từ bài học trên lớp<br/>đến kỳ thi quan trọng.</p></div><div className="course-grid">{courses.map(c=><article className={`course ${c.color}`} key={c.mark}><div className="course-top"><span className="course-mark lettermark" data-ambient>{c.mark}</span><ArrowUpRight size={24}/></div><p className="course-label">{c.label}</p><h3>{c.name}</h3><p>{c.copy}</p><ul>{c.items.map(i=><li key={i}><Check size={15}/>{i}</li>)}</ul><a href="#lien-he" onClick={()=>setInterest(c.name)}>Hỏi lớp này <ArrowUpRight size={20}/></a></article>)}</div></section>
-<LearningPath/><AchievementShowcase/>
-<section className="campaign-band shell"><img src="/assets/speak-campaign.webp" alt="Minh họa AI: bạn trẻ tự tin chia sẻ ý tưởng bằng tiếng Anh" loading="lazy"/><div><h2>Dám nói ra.<br/>Dám bước tới.</h2><p>Mỗi ý tưởng đều xứng đáng được cất lời.</p></div><span className="image-note">Ảnh campaign minh họa AI</span></section><section className="section shell steps"><div><span className="pink-sticker" data-ambient>Small steps count :)</span><h2>Chưa cần giỏi ngay.<br/>Cứ bắt đầu từ đây.</h2><p>Mang theo mục tiêu của bạn. Hỏi rõ những điều cần biết trước khi chọn lớp.</p></div><div>{[['Chia sẻ mục tiêu','Bạn muốn lấy chứng chỉ, học tốt trên lớp hay tự tin giao tiếp?'],['Tìm điểm bắt đầu','Trao đổi phần đã vững, phần còn khó và lớp bạn quan tâm.'],['Chọn lịch phù hợp','Hỏi lịch học, học phí và thời lượng trước khi quyết định đăng ký.']].map(([title,copy],i)=><article className="step" key={title}><span className="lettermark">0{i+1}</span><div><h3>{title}</h3><p>{copy}</p></div></article>)}</div></section>
-<section className="section shell" id="lich-hoc">
-  <div className="section-head"><h2>Hẹn bạn ở lớp.</h2><p>Lịch học và số chỗ còn trống được cập nhật theo từng lớp.</p></div>
-  {classes.length > 0 ? <div className="schedule-list">
-    {classes.map((item)=>{
-      const seats=remainingSeats(item);
-      const [days,time]=item.schedule_text.split(' · ',2);
-      return <article key={item.id}>
-        <div>
-          <span className="level-tag">{item.level_label}</span><h3>{item.name}</h3>
-          <dl className="portal-course-facts">
-            <div><dt>Học phí</dt><dd className={item.tuition_fee === null ? undefined : 'portal-mark'}>{formatTuition(item.tuition_fee)}</dd></div>
-            <div><dt>Thời lượng</dt><dd>{item.duration_text || 'Liên hệ'}</dd></div>
-          </dl>
+type LandingProps = {
+  content: LandingContent;
+  courses: PublicCourse[];
+  classes: PublicClass[];
+  tests: PublicSampleTest[];
+  posts: PublicPostPreview[];
+};
+
+export default function LandingClient({ content, courses, classes, tests, posts }: LandingProps) {
+  const note = /^zlab\s*[·-]\s*nhà bè$/i.test(content.note) ? '' : content.note;
+  return (
+    <div className="landing-page">
+      <a className="skip" href="#main">Đến nội dung</a>
+      <header className="site-header">
+        <div className="site-header-inner">
+          <Link className="brand" href="/" aria-label="ZLAB, trang chủ">
+            <img src="/assets/logo.avif" alt="" /><span>ZLAB<small>Anh ngữ tại Nhà Bè</small></span>
+          </Link>
+          <nav className="desktop-nav" aria-label="Menu chính">
+            {navigation.map(([href, label]) => <Link href={href} key={href}>{label}</Link>)}
+            <ConsultationModal contact={content} sourcePage="/" />
+          </nav>
+          <PublicMenu links={[...navigation, ['/contact', 'Nhận tư vấn']]} />
         </div>
-        <p><CalendarDays size={17}/><span>{localDate(item.start_date)}<small>{days}</small></span></p>
-        <p><Clock size={17}/><span className="landing-seat-details">{time??'Xem lịch'}
-          <span className="landing-seat" data-full={!seats}>{seats ? `Còn ${seats} chỗ` : 'Đã đủ chỗ'}</span>
-          <progress className="portal-seat-progress" value={seats} max={item.max_students}
-            aria-label={`Chỗ còn trống lớp ${item.name}`}>{seats} / {item.max_students}</progress>
-        </span></p>
-        <Button asChild variant="outline"><a href="#lien-he" onClick={()=>setInterest(item.name)}>Hỏi lớp này<ArrowUpRight size={17}/></a></Button>
-      </article>;
-    })}
-  </div> : <p>Chưa có lớp công khai. Nhắn ZLAB để hỏi lịch khai giảng sắp tới.</p>}
-  <p className="schedule-note"><a href="/schedule">Xem lịch học đầy đủ</a></p>
-</section>
-<StudyHub/>
-<section className="shell landing-articles" aria-labelledby="landing-articles-title">
-  <div className="landing-articles-head"><h2 id="landing-articles-title">Bài viết &amp; kinh nghiệm học</h2><a href="/blog">Xem tất cả <ArrowUpRight size={17}/></a></div>
-  {posts.length > 0 && <ul>{posts.map((post)=><li key={post.id}><a href={`/blog/${encodeURIComponent(post.slug)}`}>{post.title}<ArrowUpRight size={17}/></a></li>)}</ul>}
-  <a className="landing-articles-tests" href="/tests">Làm thử đề tiếng Anh <ArrowRight size={17}/></a>
-</section>
-<section className="faq-section"><div className="section shell faq-grid"><h2>Hỏi một chút.<br/>Yên tâm hơn.</h2><Accordion type="single" collapsible>{faq.map(([q,a],i)=><AccordionItem value={`q${i}`} key={q}><AccordionTrigger>{q}</AccordionTrigger><AccordionContent>{i===3 ? `${content.address}. Điện thoại / Zalo: ${content.phone}.` : a}</AccordionContent></AccordionItem>)}</Accordion></div></section>
-<section className="contact-section" id="lien-he" ref={contact}><div className="shell contact-grid"><div><h2>Ready cho<br/>chương tiếp theo?</h2><p>{interest?`Bạn quan tâm ${interest}? Nhắn ZLAB để trao đổi trình độ, lịch học và học phí.`:'Cho ZLAB biết môn học, trình độ và lịch bạn mong muốn.'}</p><div className="contact-actions"><Button asChild><a href={content.zaloUrl} target="_blank" rel="noopener">Nhắn Zalo tư vấn <MessageCircle size={18}/></a></Button><a href={`tel:${content.phoneHref}`}><Phone size={17}/>{content.phone}</a></div></div><div className="contact-type lettermark" aria-hidden="true">Z<span>LAB</span><Sparkles/></div></div></section></main>
-<footer className="shell"><div className="footer-top"><div><strong>ANH NGỮ ZLAB</strong><p>{content.address.replace(/, (?=(?:Thành phố|TP\.) Hồ Chí Minh)/, "\n").split("\n").map((line,i)=><span className="landing-hero-line" key={i}>{line}</span>)}</p></div><a href={content.facebookUrl ?? "https://www.facebook.com/profile.php?id=61586687183939"} target="_blank" rel="noopener">Facebook ZLAB<ArrowUpRight size={18}/></a></div><p className="demo-note">Bản demo thiết kế. Hình campaign tạo bằng AI. Nội dung và lịch học cần trung tâm duyệt.</p></footer><div className={`mobile-contact ${bar&&!menu?'show':''}`}><a href={`tel:${content.phoneHref}`} aria-label="Gọi ZLAB"><Phone size={18}/> Gọi ZLAB</a><a href={content.zaloUrl} target="_blank" rel="noopener">Nhắn Zalo tư vấn<MessageCircle size={18}/></a></div></MotionConfig>}
+      </header>
+
+      <main id="main" tabIndex={-1}>
+        <section className="hero shell" aria-labelledby="landing-title">
+          <div className="hero-location"><MapPin size={17} aria-hidden="true" /> Nhà Bè, TP. Hồ Chí Minh</div>
+          <div className="hero-stage">
+            <div className="hero-text">
+              <h1 id="landing-title">{content.title}</h1>
+              <p className="hero-lead">{content.lead}</p>
+              <div className="hero-action">
+                <ConsultationModal contact={content} sourcePage="/" className="portal-btn portal-btn-secondary" />
+                <Link className="landing-hero-courses" href="/courses">Xem khóa học</Link>
+              </div>
+            </div>
+            <div className="hero-visual">
+              <div className="hero-orbit" aria-hidden="true" />
+              <a className="hero-poster" href="#hoc-vien">
+                <img src="/assets/kieu-phung.jpg" alt="Kiều Phụng đạt IELTS 7.0" fetchPriority="high" />
+              </a>
+            </div>
+          </div>
+          {(content.announcement || note) && (
+            <div className="landing-announcement">
+              {content.announcement && <span>{content.announcement}</span>}
+              {note && <span>{note}</span>}
+            </div>
+          )}
+        </section>
+
+        <section className="section shell landing-preview" id="chuong-trinh" aria-labelledby="landing-courses">
+          <div className="landing-preview-head">
+            <h2 id="landing-courses">Chọn khóa học phù hợp</h2>
+            <Link className="portal-text-link" href="/courses">Xem tất cả khóa học</Link>
+          </div>
+          {courses.length ? <div className="landing-preview-grid">
+            {courses.map((course) => (
+              <article className="landing-preview-item" key={course.id}>
+                <p className="landing-preview-meta">{course.level_label}</p>
+                <h3>{course.title}</h3>
+                {course.description && <p>{course.description}</p>}
+                <div className="portal-actions">
+                  <Link className="portal-text-link" href={`/courses?category=${course.category}`}>Xem khóa học</Link>
+                  <ConsultationModal contact={content} sourcePage="/" label="Hỏi về khóa này" className="portal-btn portal-button-quiet"
+                    initialCourse={consultationCourse(course.category, course.title)} interest={course.title} />
+                </div>
+              </article>
+            ))}
+          </div> : <p>ZLAB đang cập nhật danh mục khóa học.</p>}
+        </section>
+
+        <section className="section shell landing-preview" id="lich-hoc" aria-labelledby="landing-schedule">
+          <div className="landing-preview-head">
+            <h2 id="landing-schedule">Lớp đang tuyển sinh</h2>
+            <Link className="portal-text-link" href="/schedule">Xem lịch học đầy đủ</Link>
+          </div>
+          {classes.length ? <div className="schedule-list">
+            {classes.map((item) => {
+              const seats = remainingSeats(item);
+              return (
+                <article key={item.id}>
+                  <div>
+                    <span className="level-tag">{item.level_label}</span>
+                    <h3>{item.name}</h3>
+                    <dl className="portal-course-facts">
+                      <div><dt>Học phí</dt><dd className={item.tuition_fee === null ? undefined : 'portal-mark'}>{formatTuition(item.tuition_fee)}</dd></div>
+                      <div><dt>Thời lượng</dt><dd>{item.duration_text || 'Liên hệ'}</dd></div>
+                    </dl>
+                  </div>
+                  <p><CalendarDays size={17} aria-hidden="true" />
+                    <span><time dateTime={item.start_date}>{localDate(item.start_date)}</time><small>{item.schedule_text}</small></span>
+                  </p>
+                  <p><span className="landing-seat-details">
+                    <span className="landing-seat" data-full={!seats}>{seats ? `Còn ${seats} chỗ` : 'Đã đủ chỗ'}</span>
+                    <progress className="portal-seat-progress" value={seats} max={item.max_students}
+                      aria-label={`Chỗ còn trống lớp ${item.name}`}>{seats} / {item.max_students}</progress>
+                  </span></p>
+                  <ConsultationModal contact={content} sourcePage="/" label="Hỏi lớp này" className="portal-btn portal-button-quiet"
+                    initialCourse={consultationCourse(item.category, item.course_title)} interest={item.name} />
+                </article>
+              );
+            })}
+          </div> : <p>Chưa có lớp mở đăng ký. Bạn có thể liên hệ ZLAB để hỏi lịch sắp tới.</p>}
+        </section>
+
+        <section className="section shell landing-preview landing-practice" id="goc-hoc-tap" aria-labelledby="landing-tests">
+          <div className="landing-preview-head">
+            <h2 id="landing-tests">Luyện đề IELTS &amp; kiểm tra đầu vào miễn phí</h2>
+            <Link className="portal-text-link" href="/tests">Xem kho đề</Link>
+          </div>
+          {tests.length ? <div className="landing-preview-grid">
+            {tests.map((test) => (
+              <article className="landing-preview-item" key={test.id}>
+                <h3><Link href={`/tests/${encodeURIComponent(test.id)}`}>{test.title}</Link></h3>
+                <div className="landing-test-meta">
+                  <span>{test.question_count} câu</span>
+                  <span><Clock3 size={16} aria-hidden="true" /> {test.duration_minutes} phút</span>
+                </div>
+              </article>
+            ))}
+          </div> : <p>ZLAB đang cập nhật đề luyện tập.</p>}
+        </section>
+
+        {posts.length > 0 && <section className="section shell landing-preview" aria-labelledby="landing-articles-title">
+          <div className="landing-preview-head">
+            <h2 id="landing-articles-title">Bài viết &amp; kinh nghiệm học</h2>
+            <Link className="portal-text-link" href="/blog">Xem tất cả bài viết</Link>
+          </div>
+          <div className="landing-preview-grid">
+            {posts.map((post) => (
+              <article className="landing-preview-item" key={post.id}>
+                <h3><Link href={`/blog/${encodeURIComponent(post.slug)}`}>{post.title}</Link></h3>
+                {post.excerpt && <p>{post.excerpt}</p>}
+              </article>
+            ))}
+          </div>
+        </section>}
+
+        <AchievementShowcase />
+        <section className="contact-section" id="lien-he" aria-labelledby="landing-contact">
+          <div className="shell landing-contact-inner">
+            <div>
+              <h2 id="landing-contact">Hỏi ZLAB trước khi chọn lớp</h2>
+              <p>{content.address}</p>
+            </div>
+            <div className="landing-contact-actions">
+              <ConsultationModal contact={content} sourcePage="/" />
+              <a href={content.zaloUrl} target="_blank" rel="noreferrer"><MessageCircle size={18} aria-hidden="true" /> Nhắn Zalo</a>
+              <a href={`tel:${content.phoneHref}`}><Phone size={17} aria-hidden="true" /> {content.phone}</a>
+            </div>
+          </div>
+        </section>
+      </main>
+
+      <footer className="shell">
+        <div className="footer-top">
+          <div><strong>Anh ngữ ZLAB</strong><p>{content.address}</p></div>
+          <nav className="landing-footer-links" aria-label="Liên kết nhanh">
+            <Link href="/contact">Liên hệ và chỉ đường</Link>
+            <a href={content.facebookUrl ?? 'https://www.facebook.com/profile.php?id=61586687183939'} target="_blank" rel="noreferrer">Facebook ZLAB</a>
+          </nav>
+        </div>
+      </footer>
+    </div>
+  );
+}
