@@ -1,0 +1,33 @@
+Bên mình có thể tích hợp điểm
+danh + báo điểm của gv hong
+
+kiểu bth 1 file điểm danh + báo
+điểm nó sẽ giống v nè, mà nó hơi
+thủ công í
+
+"\yêu cầu\IELZR-T24-T11.26.xlsx"
+
+
+giao diện
+THCS: lịch học, số lượng, thông tin giáo viên
+Home page: trang feed cho admin update thông tin
+
+thanh tab bên trên:
++ kho đề mẫu
++ góc học tập – đăng nhập / cung cấp account cho học sinh + gv.
+- Gv sẽ gửi homework lên hệ thống, keep track student's progression -> Lưu điểm
+- chỗ update bài học, lý thuyết, tài liệu riêng của lớp đó
+
+
+quản lí kho đề thi, kho bài tập, cho tụi nó dô làm lấy điểm 
+lấy điểm thì cần quản lí học viên, làm đơn giản thôi
+
+quản lí lịch học, đăng lên web cho tụi nó xem lựa khóa, lựa chỗ, xem số lượng
+
+có web admin để vào update số lượng
+
+
+
+
+*tính năng tích hợp build sau 
+up đề lên, quét text, xong text tự fill dô hết

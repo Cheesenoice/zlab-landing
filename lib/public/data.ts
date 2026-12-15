@@ -1,0 +1,124 @@
+import { getDb } from '@/lib/db/client';
+import type { CourseCategory, Post, Quiz } from '@/lib/types/zlab';
+import type { LandingContent, PublicClass, PublicPostPreview } from './shared';
+
+const plain = <T,>(row: T | undefined): T | undefined => (row ? { ...row } : undefined);
+const plainAll = <T,>(rows: T[]): T[] => rows.map((row) => ({ ...row }));
+
+export function publicClasses(category?: CourseCategory): PublicClass[] {
+  return plainAll(getDb().prepare(`
+    SELECT c.id, c.code, c.name, co.title AS course_title, co.category, co.level_label,
+           co.tuition_fee, co.duration_text, u.full_name AS teacher_name, c.campus, c.schedule_text, c.start_date,
+           c.max_students, c.status,
+           (SELECT COUNT(*) FROM class_enrollments e WHERE e.class_id = c.id AND e.status = 'ACTIVE') AS enrolled_count
+    FROM classes c JOIN courses co ON co.id = c.course_id JOIN users u ON u.id = c.teacher_id
+    WHERE c.is_public_schedule = 1 AND c.status IN ('OPEN', 'ONGOING')
+      AND (? IS NULL OR co.category = ?)
+    ORDER BY CASE c.status WHEN 'OPEN' THEN 0 ELSE 1 END, c.start_date, c.id
+  `).all(category ?? null, category ?? null) as unknown as PublicClass[]);
+}
+
+export function latestPostPreviews(): PublicPostPreview[] {
+  return plainAll(getDb().prepare(`SELECT id, title, slug, excerpt FROM posts WHERE status = 'PUBLISHED'
+    ORDER BY published_at DESC, id LIMIT 3`).all() as unknown as PublicPostPreview[]);
+}
+
+export type ArticleSummary = Pick<Post, 'id' | 'title' | 'slug' | 'excerpt' | 'cover_image' | 'category' | 'published_at' | 'updated_at'> & {
+  text_length: number;
+};
+
+const articleSummary = `SELECT id, title, slug, excerpt, cover_image, category, published_at, updated_at,
+  LENGTH(content_md) AS text_length FROM posts WHERE status = 'PUBLISHED'`;
+
+export function publishedPosts(): ArticleSummary[] {
+  return plainAll(getDb().prepare(`${articleSummary} ORDER BY published_at DESC, id`).all() as unknown as ArticleSummary[]);
+}
+
+export function publishedPost(slug: string): Post | undefined {
+  return plain(getDb().prepare("SELECT * FROM posts WHERE slug = ? AND status = 'PUBLISHED'").get(slug) as unknown as Post | undefined);
+}
+
+export type SampleQuiz = Pick<Quiz, 'id' | 'title' | 'description' | 'subject' | 'category' | 'duration_minutes'> & {
+  question_count: number;
+};
+
+const sampleSelect = `SELECT q.id, q.title, q.description, q.subject, q.category, q.duration_minutes,
+  (SELECT COUNT(*) FROM quiz_questions x WHERE x.quiz_id = q.id) AS question_count
+  FROM quizzes q WHERE q.is_published = 1 AND q.is_sample = 1`;
+
+export function sampleQuizzes(): SampleQuiz[] {
+  return plainAll(getDb().prepare(`${sampleSelect} ORDER BY q.created_at DESC, q.id`).all() as unknown as SampleQuiz[]);
+}
+
+export function sampleQuiz(id: string): SampleQuiz | undefined {
+  return plain(getDb().prepare(`${sampleSelect} AND q.id = ?`).get(id) as unknown as SampleQuiz | undefined);
+}
+
+export interface SampleQuestion { id: string; question_text: string; options: string[]; points: number }
+
+export function sampleQuestions(id: string): SampleQuestion[] {
+  const rows = getDb().prepare(`
+    SELECT x.id, x.question_text, x.options_json, x.points
+    FROM quiz_questions x JOIN quizzes q ON q.id = x.quiz_id
+    WHERE q.id = ? AND q.is_published = 1 AND q.is_sample = 1 ORDER BY x.order_index, x.id
+  `).all(id) as unknown as (Omit<SampleQuestion, 'options'> & { options_json: string })[];
+  return rows.map(({ options_json, ...question }) => ({ ...question, options: JSON.parse(options_json) as string[] }));
+}
+
+function string(value: unknown): string | undefined {
+  return typeof value === 'string' && value.trim() ? value.trim() : undefined;
+}
+
+function record(value: unknown): Record<string, unknown> {
+  return value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {};
+}
+
+export function webUrl(value: unknown): string | undefined {
+  const input = string(value);
+  if (!input || /[\u0000-\u0020\\]/.test(input)) return;
+  if (input.startsWith('/') && !input.startsWith('//')) return input;
+  try {
+    const url = new URL(input);
+    if (['http:', 'https:'].includes(url.protocol) && !url.username && !url.password) return url.href;
+  } catch {
+    return;
+  }
+}
+
+export function landingSettings(): { content: LandingContent; seo: { title: string; description: string; image: string } } {
+  const rows = getDb().prepare("SELECT key, value_json FROM site_settings WHERE key LIKE 'landing.%'").all() as unknown as {
+    key: string;
+    value_json: string;
+  }[];
+  const values = new Map<string, unknown>();
+  for (const row of rows) {
+    try { values.set(row.key, JSON.parse(row.value_json) as unknown); } catch { /* Use the default for invalid JSON. */ }
+  }
+  const hero = record(values.get('landing.hero'));
+  const contact = record(values.get('landing.contact'));
+  const seo = record(values.get('landing.seo'));
+  const announcement = values.get('landing.announcement');
+  const configuredPhone = string(contact.phone);
+  const digits = configuredPhone?.replace(/\D/g, '') ?? '';
+  const phone = digits.length >= 8 && !/^0900(?:0){6}$/.test(digits) ? configuredPhone ?? '0768 939 169' : '0768 939 169';
+  const phoneHref = phone.replace(/[^+\d]/g, '');
+  const zalo = string(contact.zalo_url ?? contact.zalo ?? contact.zalo_phone);
+  const zaloUrl = webUrl(zalo) ?? `https://zalo.me/${(zalo?.replace(/\D/g, '') || phoneHref).replace(/^\+84/, '0').replace(/\D/g, '')}`;
+  const facebookUrl = webUrl(contact.facebook_url ?? contact.facebook);
+  return {
+    content: {
+      note: string(hero.note ?? hero.eyebrow) ?? 'Your next chapter starts here',
+      title: string(hero.title) ?? 'Học hết mình.\nBật chất\nriêng bạn.',
+      lead: string(hero.lead ?? hero.subtitle) ?? 'Tiếng Anh, IELTS, Toán và Văn tại Nhà Bè. Bắt đầu cùng ZLAB, từ chính bạn hôm nay.',
+      announcement: string(hero.announcement) ?? string(announcement) ?? string(record(announcement).text) ?? 'Little steps. Big moves.',
+      phone, phoneHref, zaloUrl,
+      facebookUrl: facebookUrl && !facebookUrl.startsWith('/') ? facebookUrl : undefined,
+      address: string(contact.address) ?? '1914 Huỳnh Tấn Phát, xã Nhà Bè, Thành phố Hồ Chí Minh',
+    },
+    seo: {
+      title: string(seo.title) ?? 'ZLAB — Học hết mình. Bật chất riêng bạn.',
+      description: string(seo.description) ?? 'IELTS, Cambridge KET, tiếng Anh, Toán và Văn tại Nhà Bè. Tìm lớp phù hợp cùng ZLAB.',
+      image: webUrl(seo.image ?? seo.cover_image) ?? '/assets/logo.png',
+    },
+  };
+}
