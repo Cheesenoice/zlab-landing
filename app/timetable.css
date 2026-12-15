@@ -1,0 +1,323 @@
+.timetable-page {
+  min-width: 0;
+}
+
+.timetable-filters,
+.timetable-fields {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.timetable-filters {
+  margin-block: 18px;
+}
+
+.timetable-fields {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  min-width: 0;
+  padding: 0;
+  border: 0;
+}
+
+.timetable-filters label,
+.timetable-fields label {
+  display: grid;
+  min-width: 0;
+  gap: 5px;
+  color: var(--foreground);
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.timetable-filters select,
+.timetable-fields :is(select, input) {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--white);
+  color: var(--foreground);
+  font: inherit;
+  font-weight: 450;
+}
+
+.timetable-button {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 8px 14px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--white);
+  color: var(--primary);
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.timetable-button-primary {
+  border-color: var(--primary);
+  background: var(--primary);
+  color: var(--white);
+}
+
+.timetable-button-danger {
+  color: #932d49;
+}
+
+.timetable-alert {
+  margin-block: 10px;
+  padding: 10px 13px;
+  border: 1px solid #e2aebe;
+  border-radius: 9px;
+  background: var(--rose);
+  color: #70223a;
+  font-size: 13px;
+}
+
+.timetable-alert > .timetable-button {
+  margin-top: 8px;
+}
+
+.timetable-conflict-list {
+  margin: 4px 0 0;
+  padding-left: 20px;
+  list-style: disc;
+}
+
+.timetable-conflict-link {
+  font-weight: 650;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.timetable-page [data-category="IELTS"] { --slot-color: var(--periwinkle); }
+.timetable-page [data-category="CAMBRIDGE"] { --slot-color: var(--butter); }
+.timetable-page [data-category="THCS_THPT"] { --slot-color: var(--rose); }
+.timetable-page [data-category="TOAN_VAN"] { --slot-color: var(--lime); }
+
+.timetable-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin: 14px 0;
+  padding: 0;
+  list-style: none;
+}
+
+.timetable-legend li {
+  padding: 4px 9px;
+  border-radius: 20px;
+  background: var(--slot-color);
+  color: var(--foreground);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.timetable-scroll {
+  max-width: 100%;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--white);
+}
+
+.timetable-week {
+  display: grid;
+  width: max-content;
+  min-width: 100%;
+}
+
+.timetable-day-heading {
+  padding: 12px 8px;
+  border-bottom: 1px solid var(--border);
+  background: var(--muted);
+  color: var(--primary);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: normal;
+  text-align: center;
+}
+
+.timetable-hours > div {
+  height: 54px;
+  padding: 4px 8px;
+  color: var(--muted-foreground);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.timetable-timeline {
+  display: grid;
+  border-left: 1px solid var(--border);
+  background-image: repeating-linear-gradient(to bottom, transparent 0 53px, var(--border) 53px 54px);
+}
+
+.timetable-lane {
+  position: relative;
+  min-width: 0;
+}
+
+.timetable-slot {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  overflow: hidden;
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--slot-color, var(--muted));
+  color: var(--foreground);
+  font-size: 11px;
+  line-height: 1.35;
+  text-align: left;
+}
+
+.timetable-slot:hover {
+  border-color: var(--primary);
+}
+
+.timetable-slot strong {
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.timetable-slot span {
+  overflow-wrap: anywhere;
+}
+
+.timetable-slot-time {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.timetable-slot[data-cancelled="true"] {
+  border-style: dashed;
+  background: var(--muted);
+}
+
+.timetable-lane .timetable-slot {
+  position: absolute;
+  inset-inline: 2px;
+  width: auto;
+  padding-block: 2px;
+}
+
+.timetable-agenda {
+  display: none;
+}
+
+.timetable-empty,
+.timetable-notice {
+  color: var(--muted-foreground);
+  font-size: 13px;
+}
+
+.timetable-notice:not(:empty) {
+  margin-block: 10px;
+}
+
+.timetable-editor,
+.timetable-editor-actions,
+.timetable-suggestions {
+  display: grid;
+  gap: 10px;
+}
+
+.timetable-editor {
+  margin-top: 12px;
+}
+
+.timetable-editor-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.timetable-editor-actions .timetable-button-danger {
+  margin-right: auto;
+}
+
+.timetable-suggestions {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  padding: 0;
+  list-style: none;
+}
+
+.timetable-suggestions .timetable-button {
+  flex-direction: column;
+  align-items: flex-start;
+  width: 100%;
+  height: 100%;
+  text-align: left;
+}
+
+.timetable-suggestions .timetable-button:hover {
+  border-color: var(--primary);
+  background: var(--periwinkle);
+}
+
+.timetable-suggestions small {
+  font-weight: 450;
+}
+
+@media (max-width: 768px) {
+  .timetable-scroll {
+    display: none;
+  }
+
+  .timetable-filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .timetable-filters label:last-child {
+    grid-column: 1 / -1;
+  }
+
+  .timetable-agenda {
+    display: grid;
+    gap: 10px;
+  }
+
+  .timetable-agenda section {
+    display: grid;
+    gap: 8px;
+    padding: 11px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: var(--white);
+  }
+
+  .timetable-agenda h2 {
+    color: var(--primary);
+    font-size: 15px;
+    font-weight: 700;
+    letter-spacing: normal;
+  }
+
+  .timetable-agenda p {
+    color: var(--muted-foreground);
+    font-size: 12px;
+  }
+
+  .timetable-agenda .timetable-slot {
+    padding: 8px 10px;
+    font-size: 12px;
+  }
+
+  .timetable-agenda .timetable-slot strong {
+    font-size: 14px;
+  }
+}
+
+@media (max-width: 440px) {
+  .timetable-suggestions {
+    grid-template-columns: 1fr;
+  }
+}

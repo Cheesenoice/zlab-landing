@@ -1,7 +1,9 @@
 import { randomUUID } from 'node:crypto';
-import { now, run } from '@/lib/api/db';
+import { now, one } from '@/lib/api/db';
 import { body, choice, fail, json, nullableText, respond, text } from '@/lib/api/http';
+import { dispatchLeadEvent } from '@/lib/automation/dispatch';
 import { consultationCourses, consultationSchedules } from '@/lib/public/consultation';
+import type { ConsultationLead } from '@/lib/types/zlab';
 
 export async function POST(request: Request) {
   return respond(async () => {
@@ -23,13 +25,21 @@ export async function POST(request: Request) {
     if (input.consent !== true) fail(400, 'Consent is required');
 
     const createdAt = now();
-    run(`
+    const lead = one<ConsultationLead>(`
       INSERT INTO consultation_leads (
         id, full_name, phone, email, target_course, preferred_schedule, source_page, notes,
         consent_at, created_at, updated_at
       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      RETURNING *
     `, randomUUID(), fullName, phone, email, targetCourse, preferredSchedule, sourcePage, notes,
     createdAt, createdAt, createdAt);
+    if (!lead) fail(500, 'Consultation lead was not saved');
+
+    try {
+      await dispatchLeadEvent(lead, 'LEAD_CREATED');
+    } catch (error) {
+      console.error('Lead webhook dispatch failed:', error);
+    }
     return json({ received: true }, 201);
   });
 }

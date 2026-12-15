@@ -1,4 +1,5 @@
 import type { DatabaseSync } from 'node:sqlite';
+import { seedLeadsAndWebhooks } from './seed-leads.ts';
 
 type Migration = {
   id: string;
@@ -150,6 +151,89 @@ const migrations: readonly Migration[] = [
         rubric_json: 'TEXT',
         grading_status: "TEXT NOT NULL DEFAULT 'AUTO_GRADED' CHECK (grading_status IN ('AUTO_GRADED', 'PENDING_REVIEW', 'GRADED'))",
       });
+    },
+  },
+  {
+    id: '005_v2_automation_delivery_details',
+    up(db) {
+      db.exec(`
+        CREATE TEMP TABLE saved_automation_logs AS SELECT * FROM automation_logs;
+        DROP TABLE automation_logs;
+
+        ALTER TABLE consultation_leads RENAME TO previous_consultation_leads;
+        CREATE TABLE consultation_leads (
+          id TEXT PRIMARY KEY,
+          full_name TEXT NOT NULL,
+          phone TEXT NOT NULL,
+          email TEXT,
+          target_course TEXT,
+          preferred_schedule TEXT,
+          source_page TEXT NOT NULL,
+          status TEXT NOT NULL DEFAULT 'NEW' CHECK (status IN ('NEW', 'CONTACTED', 'SCHEDULED', 'ENROLLED', 'CLOSED')),
+          notes TEXT,
+          automation_status TEXT NOT NULL DEFAULT 'PENDING' CHECK (automation_status IN ('PENDING', 'SENT', 'PARTIAL', 'FAILED')),
+          assigned_to TEXT REFERENCES users(id) ON DELETE SET NULL,
+          consent_at TEXT NOT NULL,
+          created_at TEXT NOT NULL,
+          updated_at TEXT NOT NULL
+        );
+        INSERT INTO consultation_leads
+          SELECT id, full_name, phone, email, target_course, preferred_schedule, source_page, status, notes,
+            CASE automation_status WHEN 'SUCCESS' THEN 'SENT' WHEN 'SKIPPED' THEN 'PENDING' ELSE automation_status END,
+            assigned_to, consent_at, created_at, updated_at
+          FROM previous_consultation_leads;
+        DROP TABLE previous_consultation_leads;
+        CREATE INDEX idx_leads_status_date ON consultation_leads(status, created_at);
+        CREATE INDEX idx_leads_phone ON consultation_leads(phone);
+
+        ALTER TABLE automation_webhooks RENAME TO previous_automation_webhooks;
+        CREATE TABLE automation_webhooks (
+          id TEXT PRIMARY KEY,
+          channel TEXT NOT NULL CHECK (channel IN ('GOOGLE_SHEETS', 'TELEGRAM', 'ZALO_OA', 'GMAIL')),
+          endpoint_url TEXT NOT NULL,
+          config_json TEXT NOT NULL DEFAULT '{}',
+          is_enabled INTEGER NOT NULL DEFAULT 0 CHECK (is_enabled IN (0, 1)),
+          last_triggered_at TEXT,
+          last_status TEXT CHECK (last_status IN ('PENDING', 'PROCESSING', 'SUCCESS', 'FAILED', 'DRY_RUN')),
+          created_at TEXT NOT NULL,
+          updated_at TEXT NOT NULL
+        );
+        INSERT INTO automation_webhooks
+          SELECT id, channel, endpoint_url, config_json, is_enabled, last_triggered_at, last_status, created_at, updated_at
+          FROM previous_automation_webhooks;
+        DROP TABLE previous_automation_webhooks;
+
+        CREATE TABLE automation_logs (
+          id TEXT PRIMARY KEY,
+          webhook_id TEXT NOT NULL REFERENCES automation_webhooks(id),
+          lead_id TEXT REFERENCES consultation_leads(id) ON DELETE SET NULL,
+          channel TEXT NOT NULL CHECK (channel IN ('GOOGLE_SHEETS', 'TELEGRAM', 'ZALO_OA', 'GMAIL')),
+          event_type TEXT NOT NULL,
+          idempotency_key TEXT NOT NULL UNIQUE,
+          status TEXT NOT NULL DEFAULT 'PENDING' CHECK (status IN ('PENDING', 'PROCESSING', 'SUCCESS', 'FAILED', 'DRY_RUN')),
+          attempt_count INTEGER NOT NULL DEFAULT 0 CHECK (attempt_count >= 0),
+          response_code INTEGER,
+          response_body TEXT,
+          payload_json TEXT,
+          error_message TEXT,
+          next_retry_at TEXT,
+          created_at TEXT NOT NULL,
+          completed_at TEXT
+        );
+        INSERT INTO automation_logs (
+          id, webhook_id, lead_id, channel, event_type, idempotency_key, status, attempt_count,
+          response_code, error_message, next_retry_at, created_at, completed_at
+        )
+          SELECT logs.id, logs.webhook_id, logs.lead_id, webhooks.channel, logs.event_type,
+            logs.idempotency_key, logs.status, logs.attempt_count, logs.response_code, logs.error_message,
+            logs.next_retry_at, logs.created_at, logs.completed_at
+          FROM saved_automation_logs logs JOIN automation_webhooks webhooks ON webhooks.id = logs.webhook_id;
+        DROP TABLE saved_automation_logs;
+        CREATE INDEX idx_automation_retry ON automation_logs(status, next_retry_at);
+        CREATE INDEX idx_automation_history ON automation_logs(created_at);
+        CREATE INDEX idx_automation_lead_history ON automation_logs(lead_id, created_at);
+      `);
+      seedLeadsAndWebhooks(db);
     },
   },
 ];

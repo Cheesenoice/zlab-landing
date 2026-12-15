@@ -6,7 +6,7 @@ import { fail } from './http';
 
 type Row = Record<string, string | number | bigint | null | Uint8Array>;
 export type Values = Record<string, SQLInputValue>;
-type Table = 'users' | 'courses' | 'classes' | 'posts' | 'materials' | 'quizzes';
+type Table = 'users' | 'courses' | 'classes' | 'posts' | 'materials' | 'quizzes' | 'consultation_leads';
 
 export const now = () => new Date().toISOString();
 

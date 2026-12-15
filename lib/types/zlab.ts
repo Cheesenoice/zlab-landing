@@ -33,6 +33,9 @@ export interface Material {
   content_md: string | null; file_url: string | null; due_date: string | null;
   created_by: string; created_at: string;
 }
+export const consultationLeadStatuses = ['NEW', 'CONTACTED', 'SCHEDULED', 'ENROLLED', 'CLOSED'] as const;
+export type ConsultationLeadStatus = typeof consultationLeadStatuses[number];
+
 export interface ConsultationLead {
   id: string;
   full_name: string;
@@ -41,20 +44,21 @@ export interface ConsultationLead {
   target_course: string | null;
   preferred_schedule: string | null;
   source_page: string;
-  status: 'NEW' | 'CONTACTED' | 'SCHEDULED' | 'ENROLLED' | 'CLOSED';
+  status: ConsultationLeadStatus;
   notes: string | null;
-  automation_status: 'PENDING' | 'SUCCESS' | 'PARTIAL' | 'FAILED' | 'SKIPPED';
+  automation_status: 'PENDING' | 'SENT' | 'PARTIAL' | 'FAILED';
   assigned_to: string | null;
   consent_at: string;
   created_at: string;
   updated_at: string;
 }
 
-export type AutomationDeliveryStatus = 'PENDING' | 'PROCESSING' | 'SUCCESS' | 'FAILED';
+export type AutomationDeliveryStatus = 'PENDING' | 'PROCESSING' | 'SUCCESS' | 'FAILED' | 'DRY_RUN';
+export const automationChannels = ['GOOGLE_SHEETS', 'TELEGRAM', 'ZALO_OA', 'GMAIL'] as const;
 
 export interface AutomationWebhook {
   id: string;
-  channel: 'GOOGLE_SHEETS' | 'TELEGRAM' | 'ZALO_OA' | 'GMAIL';
+  channel: typeof automationChannels[number];
   endpoint_url: string;
   config_json: string;
   is_enabled: boolean;
@@ -68,11 +72,14 @@ export interface AutomationLog {
   id: string;
   webhook_id: string;
   lead_id: string | null;
+  channel: AutomationWebhook['channel'];
   event_type: string;
   idempotency_key: string;
   status: AutomationDeliveryStatus;
   attempt_count: number;
   response_code: number | null;
+  response_body: string | null;
+  payload_json: string | null;
   error_message: string | null;
   next_retry_at: string | null;
   created_at: string;

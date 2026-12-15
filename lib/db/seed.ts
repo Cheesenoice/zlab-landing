@@ -1,6 +1,8 @@
 import type { DatabaseSync, SQLInputValue } from 'node:sqlite';
 import { hashPassword } from '../auth/password.ts';
 import { getDb } from './client.ts';
+import { seedLeadsAndWebhooks } from './seed-leads.ts';
+import { seedTimetable } from './seed-timetable.ts';
 
 const now = '2026-12-12T10:00:00.000Z';
 const passwordHash = hashPassword('Zlab@2026');
@@ -131,6 +133,8 @@ export function seedDatabase(db: DatabaseSync = getDb()): void {
     ];
     posts.forEach(([id,title,slug,excerpt,content,category,seoDescription], i) => db.prepare('INSERT OR IGNORE INTO posts (id,title,slug,excerpt,content_md,cover_image,category,status,seo_title,seo_description,author_id,published_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)').run(id,title,slug,excerpt,content,null,category,'PUBLISHED',title,seoDescription,'usr-admin',`2026-12-${String(i+1).padStart(2,'0')}T08:00:00.000Z`,now));
     seedSettings(db);
+    seedLeadsAndWebhooks(db);
+    seedTimetable(db);
     db.exec('COMMIT');
   } catch (error) {
     db.exec('ROLLBACK');
