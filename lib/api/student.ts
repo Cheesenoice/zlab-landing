@@ -1,6 +1,6 @@
 import { all, classSelect } from './db';
-import { quizSelect } from './quizzes';
 import type { SessionUser } from '@/lib/types/zlab';
+import { publicSectionsJson } from './quizzes';
 
 export function enrolledClasses(userId: string) {
   return all<{ id: string }>(`${classSelect}
@@ -27,14 +27,18 @@ export function studentAttempts(userId: string, limit: number) {
 }
 
 export function studentQuizzes(user: SessionUser, pending = false) {
-  return all(`${quizSelect}
-    WHERE q.is_published = 1 AND (q.is_sample = 1 OR ? = 'ADMIN' OR EXISTS (
+  const quizzes = all<{ sections_json: string | null }>(`SELECT q.id, q.class_id, q.title, q.subject, q.category, q.description, q.duration_minutes,
+      q.is_sample, q.is_published, q.created_by, q.created_at, q.skill_type, q.passage_md, q.audio_url,
+      q.writing_prompt, q.writing_min_words, q.sections_json,
+      (SELECT COUNT(*) FROM quiz_questions x WHERE x.quiz_id = q.id) AS question_count
+    FROM quizzes q WHERE q.is_published = 1 AND (q.is_sample = 1 OR ? = 'ADMIN' OR EXISTS (
       SELECT 1 FROM class_enrollments e WHERE e.class_id = q.class_id AND e.student_id = ? AND e.status = 'ACTIVE'
     )) AND (? = 0 OR (q.is_sample = 0 AND NOT EXISTS (
       SELECT 1 FROM quiz_attempts a WHERE a.quiz_id = q.id AND a.student_id = ? AND a.submitted_at IS NOT NULL
     )))
     ORDER BY q.created_at DESC, q.id
   `, user.role, user.id, Number(pending), user.id);
+  return quizzes.map((quiz) => ({ ...quiz, sections_json: publicSectionsJson(quiz.sections_json) }));
 }
 
 export function ownAttendance(userId: string, classId: string | null) {

@@ -1,7 +1,7 @@
 import { getSessionUser } from '@/lib/auth/session';
 import { one } from '@/lib/api/db';
 import { fail, json, respond, type IdContext } from '@/lib/api/http';
-import { attemptReview, availableQuiz, publicQuestion, questionsForQuiz, quizById } from '@/lib/api/quizzes';
+import { attemptReview, availableQuiz, publicQuestion, publicSectionsJson, questionsForQuiz } from '@/lib/api/quizzes';
 import type { QuizAttempt } from '@/lib/types/zlab';
 
 export async function GET(request: Request, { params }: IdContext) {
@@ -24,9 +24,18 @@ export async function GET(request: Request, { params }: IdContext) {
     }
     if (review && attempt) {
       const { answers_json, ...latestAttempt } = attempt;
-      return json({ quiz: quizById(id), questions: attemptReview(answers_json, id), latest_attempt: latestAttempt });
+      const quiz = availableQuiz(id, user);
+      return json({ quiz: { id: quiz.id, title: quiz.title, subject: quiz.subject, category: quiz.category,
+        description: quiz.description, duration_minutes: quiz.duration_minutes, skill_type: quiz.skill_type,
+        passage_md: quiz.passage_md, audio_url: quiz.audio_url, audio_script: quiz.skill_type === 'LISTENING' ? quiz.audio_script : null,
+        writing_prompt: quiz.writing_prompt, writing_min_words: quiz.writing_min_words, sections_json: publicSectionsJson(quiz.sections_json) },
+        questions: attemptReview(answers_json, id), latest_attempt: latestAttempt });
     }
     const quiz = availableQuiz(id, user);
-    return json({ quiz, questions: questionsForQuiz(id).map(publicQuestion), has_submitted: Boolean(attempt) });
+    const safeQuiz = { id: quiz.id, title: quiz.title, subject: quiz.subject, category: quiz.category,
+      description: quiz.description, duration_minutes: quiz.duration_minutes, skill_type: quiz.skill_type,
+      passage_md: quiz.passage_md, audio_url: quiz.audio_url, writing_prompt: quiz.writing_prompt,
+      writing_min_words: quiz.writing_min_words, sections_json: publicSectionsJson(quiz.sections_json) };
+    return json({ quiz: safeQuiz, questions: questionsForQuiz(id).map(publicQuestion), has_submitted: Boolean(attempt) });
   });
 }

@@ -59,16 +59,32 @@ export function publishedPost(slug: string): Post | undefined {
   return plain(getDb().prepare("SELECT * FROM posts WHERE slug = ? AND status = 'PUBLISHED'").get(slug) as unknown as Post | undefined);
 }
 
-export type SampleQuiz = Pick<Quiz, 'id' | 'title' | 'description' | 'subject' | 'category' | 'duration_minutes'> & {
+export type SampleQuiz = Pick<Quiz, 'id' | 'title' | 'description' | 'subject' | 'category' | 'duration_minutes' | 'skill_type' | 'passage_md' | 'audio_url' | 'writing_prompt' | 'writing_min_words' | 'sections_json'> & {
   question_count: number;
 };
 
 const sampleSelect = `SELECT q.id, q.title, q.description, q.subject, q.category, q.duration_minutes,
+  q.skill_type, q.passage_md, q.audio_url, q.writing_prompt, q.writing_min_words, q.sections_json,
   (SELECT COUNT(*) FROM quiz_questions x WHERE x.quiz_id = q.id) AS question_count
   FROM quizzes q WHERE q.is_published = 1 AND q.is_sample = 1`;
 
+function safeSampleQuiz(row: SampleQuiz): SampleQuiz {
+  const sanitizedSections = row.sections_json ? (() => {
+    try {
+      const sections = JSON.parse(row.sections_json) as unknown;
+      return Array.isArray(sections) ? JSON.stringify(sections.map((entry) => {
+        if (!entry || typeof entry !== 'object' || Array.isArray(entry)) return {};
+        const section = entry as Record<string, unknown>;
+        return Object.fromEntries(['id', 'label', 'instructions_md', 'passage_md', 'audio_url', 'writing_prompt', 'writing_min_words']
+          .filter((key) => Object.hasOwn(section, key)).map((key) => [key, section[key]]));
+      })) : null;
+    } catch { return null; }
+  })() : null;
+  return { ...row, sections_json: sanitizedSections };
+}
+
 export function sampleQuizzes(): SampleQuiz[] {
-  return plainAll(getDb().prepare(`${sampleSelect} ORDER BY q.created_at DESC, q.id`).all() as unknown as SampleQuiz[]);
+  return plainAll(getDb().prepare(`${sampleSelect} ORDER BY q.created_at DESC, q.id`).all() as unknown as SampleQuiz[]).map(safeSampleQuiz);
 }
 
 export function publicSampleTests(): PublicSampleTest[] {
@@ -81,14 +97,15 @@ export function publicSampleTests(): PublicSampleTest[] {
 }
 
 export function sampleQuiz(id: string): SampleQuiz | undefined {
-  return plain(getDb().prepare(`${sampleSelect} AND q.id = ?`).get(id) as unknown as SampleQuiz | undefined);
+  const quiz = plain(getDb().prepare(`${sampleSelect} AND q.id = ?`).get(id) as unknown as SampleQuiz | undefined);
+  return quiz ? safeSampleQuiz(quiz) : undefined;
 }
 
-export interface SampleQuestion { id: string; question_text: string; options: string[]; points: number }
+export interface SampleQuestion { id: string; question_text: string; options: string[]; points: number; question_type: string; section_label: string | null }
 
 export function sampleQuestions(id: string): SampleQuestion[] {
   const rows = getDb().prepare(`
-    SELECT x.id, x.question_text, x.options_json, x.points
+    SELECT x.id, x.question_text, x.options_json, x.points, x.question_type, x.section_label
     FROM quiz_questions x JOIN quizzes q ON q.id = x.quiz_id
     WHERE q.id = ? AND q.is_published = 1 AND q.is_sample = 1 ORDER BY x.order_index, x.id
   `).all(id) as unknown as (Omit<SampleQuestion, 'options'> & { options_json: string })[];

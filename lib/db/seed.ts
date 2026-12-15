@@ -3,6 +3,8 @@ import { hashPassword } from '../auth/password.ts';
 import { getDb } from './client.ts';
 import { seedLeadsAndWebhooks } from './seed-leads.ts';
 import { seedTimetable } from './seed-timetable.ts';
+import { seedAssignments } from './seed-assignments.ts';
+import { seedIeltsPractice } from './seed-ielts.ts';
 
 const now = '2026-12-12T10:00:00.000Z';
 const passwordHash = hashPassword('Zlab@2026');
@@ -135,6 +137,8 @@ export function seedDatabase(db: DatabaseSync = getDb()): void {
     seedSettings(db);
     seedLeadsAndWebhooks(db);
     seedTimetable(db);
+    seedAssignments(db);
+    seedIeltsPractice(db);
     db.exec('COMMIT');
   } catch (error) {
     db.exec('ROLLBACK');

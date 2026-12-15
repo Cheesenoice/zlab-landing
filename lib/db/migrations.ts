@@ -236,6 +236,16 @@ const migrations: readonly Migration[] = [
       seedLeadsAndWebhooks(db);
     },
   },
+  {
+    id: '006_v2_private_assignment_uploads',
+    up: (db) => db.exec(`
+      CREATE TABLE IF NOT EXISTS private_assignment_uploads (
+        filename TEXT PRIMARY KEY,
+        uploaded_by TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE
+      );
+      CREATE INDEX IF NOT EXISTS idx_assignment_submissions_file ON assignment_submissions(file_url);
+    `),
+  },
 ];
 
 export function runMigrations(db: DatabaseSync): void {

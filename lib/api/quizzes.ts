@@ -3,6 +3,7 @@ import type { Quiz, QuizQuestion, SessionUser } from '@/lib/types/zlab';
 import { notes, optional, readFields } from './admin';
 import { all, isEnrolled, managedClass, one, run, type Values } from './db';
 import { fail, flag, list, nullableText, number, object, text, type Input } from './http';
+import { gradeQuestion } from '@/lib/practice/grading';
 
 export type QuizRow = Omit<Quiz, 'is_sample' | 'is_published'> & {
   is_sample: 0 | 1;
@@ -14,6 +15,9 @@ type DraftQuestion = {
   correct_option: string;
   explanation: string | null;
   points: number;
+  question_type: QuizQuestion['question_type'];
+  section_label: string | null;
+  accepted_answers_json: string | null;
 };
 type QuestionInput = DraftQuestion & { id?: string; order_index: number };
 
@@ -26,6 +30,20 @@ const quizFields = {
   duration_minutes: (value: unknown, field: string) => number(value, field, 1, 1440, true),
   is_sample: optional(flag, 0),
   is_published: optional(flag, 0),
+  skill_type: optional((value: unknown, field: string) => {
+    if (!['GENERAL', 'READING', 'LISTENING', 'WRITING'].includes(String(value))) fail(400, `${field} is invalid`);
+    return String(value);
+  }, 'GENERAL'),
+  passage_md: optional((value: unknown, field: string) => nullableText(value, field, 100_000)),
+  audio_url: optional((value: unknown, field: string) => nullableText(value, field, 2000)),
+  audio_script: optional((value: unknown, field: string) => nullableText(value, field, 100_000)),
+  writing_prompt: optional((value: unknown, field: string) => nullableText(value, field, 20_000)),
+  writing_min_words: optional((value: unknown, field: string) => value === null ? null : number(value, field, 1, 100_000, true)),
+  sections_json: optional((value: unknown, field: string) => {
+    if (value === null) return null;
+    if (typeof value === 'string') { try { JSON.parse(value); return value; } catch { fail(400, `${field} must be valid JSON`); } }
+    return JSON.stringify(value);
+  }),
 };
 
 export const quizSelect = `
@@ -86,13 +104,29 @@ export function readQuestions(value: unknown): QuestionInput[] {
         fail(400, 'options_json must contain an array');
       }
     }
-    const options = list(choices, 'options', 8).map((option, optionIndex) => {
+    const questionType = input.question_type ?? 'MCQ';
+    if (!['MCQ', 'TFNG', 'FILL_BLANK', 'MATCHING', 'ESSAY'].includes(String(questionType))) fail(400, 'question_type is invalid');
+    const options = list(choices ?? [], 'options', 8).map((option, optionIndex) => {
       const label = text(option, 'option', 3000).replace(/^[A-H][.)]\s+/i, '');
       return `${optionKey(optionIndex)}. ${text(label, 'option', 3000)}`;
     });
-    if (options.length < 2) fail(400, 'Every question requires at least two options');
-    const correctOption = text(input.correct_option ?? input.correctOption, 'correct_option', 1).toUpperCase();
-    if (!options.some((_, i) => optionKey(i) === correctOption)) fail(400, 'correct_option must match an option');
+    const rawCorrect = input.correct_option ?? input.correctOption;
+    let correctOption = rawCorrect == null ? '' : text(rawCorrect, 'correct_option', 10_000);
+    if (questionType === 'MCQ' || questionType === 'MATCHING') {
+      if (options.length < 2) fail(400, 'Every choice question requires at least two options');
+      correctOption = correctOption.toUpperCase();
+      if (!options.some((_, i) => optionKey(i) === correctOption)) fail(400, 'correct_option must match an option');
+    } else if (questionType === 'TFNG') {
+      correctOption = correctOption.toUpperCase();
+      if (!['TRUE', 'FALSE', 'NOT GIVEN'].includes(correctOption)) fail(400, 'TFNG correct_option is invalid');
+    }
+    let acceptedAnswers = input.accepted_answers_json ?? input.accepted_answers;
+    if (Array.isArray(acceptedAnswers)) acceptedAnswers = JSON.stringify(acceptedAnswers);
+    if (acceptedAnswers !== undefined && acceptedAnswers !== null && typeof acceptedAnswers !== 'string') fail(400, 'accepted_answers_json must be a JSON string array');
+    if (typeof acceptedAnswers === 'string') {
+      try { if (!Array.isArray(JSON.parse(acceptedAnswers))) fail(400, 'accepted_answers_json must be a JSON string array'); }
+      catch { fail(400, 'accepted_answers_json must be valid JSON'); }
+    }
     return {
       id: input.id === undefined ? undefined : text(input.id, 'question id', 200),
       order_index: input.order_index === undefined ? index + 1 : number(input.order_index, 'order_index', 1, 10_000, true),
@@ -101,6 +135,9 @@ export function readQuestions(value: unknown): QuestionInput[] {
       correct_option: correctOption,
       explanation: nullableText(input.explanation ?? null, 'explanation', 10_000),
       points: number(input.points ?? 1, 'points', 1, 1000, true),
+      question_type: questionType as QuizQuestion['question_type'],
+      section_label: nullableText(input.section_label ?? null, 'section_label', 500),
+      accepted_answers_json: (acceptedAnswers as string | null | undefined) ?? null,
     };
   });
   const ids = questions.flatMap((question) => question.id ? [question.id] : []);
@@ -120,27 +157,49 @@ export function replaceQuestions(id: string, questions: QuestionInput[]) {
   run('DELETE FROM quiz_questions WHERE quiz_id = ?', id);
   for (const question of questions) {
     run(`INSERT INTO quiz_questions
-      (id, quiz_id, order_index, question_text, options_json, correct_option, explanation, points)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      (id, quiz_id, order_index, question_text, options_json, correct_option, explanation, points,
+       question_type, section_label, accepted_answers_json)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     question.id ?? randomUUID(), id, question.order_index, question.question_text, JSON.stringify(question.options),
-    question.correct_option, question.explanation, question.points);
+    question.correct_option, question.explanation, question.points, question.question_type,
+    question.section_label, question.accepted_answers_json);
   }
 }
 
 export function publicQuestion(question: QuizQuestion) {
-  const { id, order_index, question_text, options_json, points } = question;
-  return { id, order_index, question_text, options_json, options: JSON.parse(options_json) as string[], points };
+  const { id, order_index, question_text, options_json, points, question_type, section_label } = question;
+  return { id, order_index, question_text, options_json, options: JSON.parse(options_json) as string[], points, question_type, section_label };
+}
+
+export function publicSectionsJson(value: string | null): string | null {
+  if (!value) return value;
+  try {
+    const sections = JSON.parse(value) as unknown;
+    if (!Array.isArray(sections)) return null;
+    return JSON.stringify(sections.map((entry) => {
+      if (!entry || typeof entry !== 'object' || Array.isArray(entry)) return {};
+      const section = entry as Record<string, unknown>;
+      return Object.fromEntries(['id', 'label', 'instructions_md', 'passage_md', 'audio_url', 'writing_prompt', 'writing_min_words']
+        .filter((key) => Object.hasOwn(section, key)).map((key) => [key, section[key]]));
+    }));
+  } catch { return null; }
 }
 
 export function reviewQuestion(question: QuizQuestion, answer: string | null) {
-  const isCorrect = question.correct_option === answer;
+  const grade = gradeQuestion(question, answer);
+  const isCorrect = grade.is_correct;
+  let acceptedAnswers: string[] = [];
+  if (question.accepted_answers_json) {
+    try { acceptedAnswers = JSON.parse(question.accepted_answers_json) as string[]; } catch { acceptedAnswers = []; }
+  } else if (question.question_type === 'FILL_BLANK') acceptedAnswers = question.correct_option.split('|');
   return {
     ...publicQuestion(question),
     answer,
     correct_option: question.correct_option,
+    accepted_answers: acceptedAnswers,
     explanation: question.explanation,
     is_correct: isCorrect,
-    awarded_points: isCorrect ? question.points : 0,
+    awarded_points: grade.earned,
   };
 }
 
