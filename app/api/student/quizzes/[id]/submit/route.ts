@@ -3,7 +3,7 @@ import { getSessionUser } from '@/lib/auth/session';
 import { now, run, transaction } from '@/lib/api/db';
 import { body, date, fail, json, object, respond, text, type IdContext } from '@/lib/api/http';
 import { availableQuiz, questionsForQuiz, reviewQuestion } from '@/lib/api/quizzes';
-import { gradeQuestion } from '@/lib/practice/grading';
+import { countWords, gradeQuestion } from '@/lib/practice/grading';
 
 function startTime(input: unknown, submittedAt: string): string {
   if (input === undefined) return submittedAt;
@@ -13,10 +13,6 @@ function startTime(input: unknown, submittedAt: string): string {
   const stamp = new Date(raw);
   if (!Number.isFinite(stamp.valueOf()) || stamp.valueOf() > Date.parse(submittedAt)) fail(400, 'startedAt must be a valid timestamp at or before submission');
   return stamp.toISOString();
-}
-
-function wordCount(value: string): number {
-  return value.trim().match(/[\p{L}\p{N}]+(?:['’\-][\p{L}\p{N}]+)*/gu)?.length ?? 0;
 }
 
 export async function POST(request: Request, { params }: IdContext) {
@@ -58,10 +54,10 @@ export async function POST(request: Request, { params }: IdContext) {
            writing_text, word_count, grading_status)
           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, attemptId, id, user.id, JSON.stringify({ answers, review }),
         score, maxScore, startedAt, submittedAt, writing ? writingText : null,
-        writing ? wordCount(writingText) : null, writing ? 'PENDING_REVIEW' : 'AUTO_GRADED');
+        writing ? countWords(writingText) : null, writing ? 'PENDING_REVIEW' : 'AUTO_GRADED');
       }
       return json({ attemptId, score, maxScore, grading_status: writing ? 'PENDING_REVIEW' : 'AUTO_GRADED',
-        word_count: writing ? wordCount(writingText) : null, review,
+        word_count: writing ? countWords(writingText) : null, review,
         audio_script: currentQuiz.skill_type === 'LISTENING' ? currentQuiz.audio_script : null }, attemptId ? 201 : 200);
     });
   });

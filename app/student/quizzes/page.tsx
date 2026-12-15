@@ -7,6 +7,7 @@ import { Suspense, useEffect, useState } from 'react';
 import { EmptyState } from '@/components/portal/EmptyState';
 import { PageHeader } from '@/components/portal/PageHeader';
 import { StatusBadge } from '@/components/portal/StatusBadge';
+import { SkillBadge, SkillFilter, type SkillFilterValue } from '@/components/practice/SkillFilter';
 import { localDate } from '@/lib/public/shared';
 import type { Quiz, QuizAttempt } from '@/lib/types/zlab';
 
@@ -24,6 +25,7 @@ function StudentQuizzes() {
   const [data, setData] = useState<{ quizzes: QuizRow[]; attempts: Attempt[] } | null>(null);
   const [error, setError] = useState(false);
   const [reload, setReload] = useState(0);
+  const [skill, setSkill] = useState<SkillFilterValue>('');
 
   useEffect(() => {
     const controller = new AbortController();
@@ -37,7 +39,8 @@ function StudentQuizzes() {
     return () => controller.abort();
   }, [reload]);
 
-  const rows = data?.quizzes.filter((quiz) => Boolean(quiz.is_sample) === (tab === 'sample')) ?? [];
+  const rows = data?.quizzes.filter((quiz) => Boolean(quiz.is_sample) === (tab === 'sample')
+    && (!skill || (quiz.skill_type ?? 'GENERAL') === skill)) ?? [];
   const completed = new Map<string, Attempt>();
   for (const attempt of data?.attempts ?? []) {
     if (attempt.submitted_at && !completed.has(attempt.quiz_id)) completed.set(attempt.quiz_id, attempt);
@@ -49,6 +52,7 @@ function StudentQuizzes() {
       {tabs.map(([key, label]) => <Link key={key} href={key === 'class' ? '/student/quizzes' : `/student/quizzes?tab=${key}`}
         aria-current={tab === key ? 'page' : undefined} scroll={false}>{label}</Link>)}
     </nav>
+    {tab !== 'history' && <SkillFilter value={skill} onChange={setSkill} />}
     {error ? <EmptyState title="Chưa tải được kho đề" action={<button type="button" className="portal-btn portal-btn-secondary" onClick={() => { setError(false); setReload((n) => n + 1); }}>Tải lại</button>} />
       : !data ? <p role="status" className="portal-muted">Đang tải kho đề…</p>
       : tab === 'history' ? data.attempts.length ? <div className="portal-table-wrap" role="region" tabIndex={0} aria-label="Lịch sử làm bài">
@@ -63,11 +67,12 @@ function StudentQuizzes() {
           </tr>)}</tbody>
         </table>
       </div> : <EmptyState title="Chưa có lịch sử làm bài" description="Các bài bạn nộp sẽ xuất hiện ở đây." />
-      : !rows.length ? <EmptyState title={tab === 'sample' ? 'Chưa có đề mẫu' : 'Chưa có đề của lớp'} />
+      : !rows.length ? <EmptyState title={skill ? 'Chưa có đề cho kỹ năng này' : tab === 'sample' ? 'Chưa có đề mẫu' : 'Chưa có đề của lớp'} />
       : <div className="portal-test-grid">{rows.map((quiz) => {
         const attempt = completed.get(quiz.id);
         return <article className="portal-card portal-test-card" key={quiz.id}>
           <ClipboardList size={23} className="portal-test-icon" aria-hidden="true" />
+          <SkillBadge skill={quiz.skill_type} />
           <p className="portal-article-category">{quiz.subject} · {quiz.category}</p>
           <h2>{quiz.title}</h2>
           {quiz.description && <p className="portal-muted">{quiz.description}</p>}

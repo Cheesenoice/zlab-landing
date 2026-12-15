@@ -101,11 +101,12 @@ export function sampleQuiz(id: string): SampleQuiz | undefined {
   return quiz ? safeSampleQuiz(quiz) : undefined;
 }
 
-export interface SampleQuestion { id: string; question_text: string; options: string[]; points: number; question_type: string; section_label: string | null }
+export type SampleQuestion = Pick<import('@/lib/types/zlab').QuizQuestion,
+  'id' | 'order_index' | 'question_text' | 'points' | 'question_type' | 'section_label'> & { options: string[] };
 
 export function sampleQuestions(id: string): SampleQuestion[] {
   const rows = getDb().prepare(`
-    SELECT x.id, x.question_text, x.options_json, x.points, x.question_type, x.section_label
+    SELECT x.id, x.order_index, x.question_text, x.options_json, x.points, x.question_type, x.section_label
     FROM quiz_questions x JOIN quizzes q ON q.id = x.quiz_id
     WHERE q.id = ? AND q.is_published = 1 AND q.is_sample = 1 ORDER BY x.order_index, x.id
   `).all(id) as unknown as (Omit<SampleQuestion, 'options'> & { options_json: string })[];

@@ -22,12 +22,33 @@ export function gradeQuestion(question: QuizQuestion, studentAnswer: string | nu
   return { is_correct: isCorrect, earned: isCorrect ? question.points : 0 };
 }
 
-export function computeWritingBand(rubric: {
+export type WritingBandCriteria = {
   task_response: number;
   coherence_cohesion: number;
   lexical_resource: number;
   grammatical_range: number;
-}): number {
+};
+
+export function computeWritingBand(rubric: WritingBandCriteria): number {
   return Math.round((rubric.task_response + rubric.coherence_cohesion + rubric.lexical_resource
     + rubric.grammatical_range) / 4 * 2) / 2;
+}
+
+export const writingCriteria = [
+  ['task_response', 'Task Response'],
+  ['coherence_cohesion', 'Coherence & Cohesion'],
+  ['lexical_resource', 'Lexical Resource'],
+  ['grammatical_range', 'Grammatical Range & Accuracy'],
+] as const satisfies ReadonlyArray<readonly [keyof WritingBandCriteria, string]>;
+
+export function readWritingRubric(value: string | null | undefined): WritingBandCriteria | null {
+  if (!value) return null;
+  try {
+    const rubric = JSON.parse(value) as WritingBandCriteria | null;
+    return rubric && writingCriteria.every(([key]) => Number.isFinite(rubric[key])) ? rubric : null;
+  } catch { return null; }
+}
+
+export function countWords(value: string): number {
+  return value.match(/[\p{L}\p{N}]+(?:['’\-][\p{L}\p{N}]+)*/gu)?.length ?? 0;
 }
