@@ -1,10 +1,10 @@
 'use client';
 
-import { Eraser, Highlighter, Lightbulb, Minus, Plus, X } from 'lucide-react';
-import { Fragment, useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
+import { Eraser, Eye, EyeOff, Highlighter, Lightbulb, Minus, Plus, X } from 'lucide-react';
+import { Fragment, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
 import { splitReadingParagraphs } from '@/lib/practice/passage';
 
-type Color = 'yellow' | 'blue';
+type Color = 'yellow' | 'green';
 type Highlight = { start: number; end: number; color: Color };
 type Highlights = Record<number, Highlight[]>;
 type SelectionRange = { index: number; start: number; end: number };
@@ -126,6 +126,7 @@ export function ReadingPassage({
   const [brushColor, setBrushColor] = useState<Color>('yellow');
   const [pickerOpen, setPickerOpen] = useState(false);
   const [fontOpen, setFontOpen] = useState(false);
+  const [showHighlights, setShowHighlights] = useState(true);
   const [stroke, setStroke] = useState<{ start: WordPoint; current: WordPoint } | null>(null);
   const [eraser, setEraser] = useState<EraserTarget | null>(null);
   const [openHint, setOpenHint] = useState<{ hint: ReadingHint; rect: DOMRect } | null>(null);
@@ -162,12 +163,14 @@ export function ReadingPassage({
     try {
       const saved = JSON.parse(localStorage.getItem(storageKey) ?? '{}') as Highlights | null;
       paragraphs.forEach(({ content }, index) => {
-        if (Array.isArray(saved?.[index])) {
-          loaded[index] = saved[index].reduce<Highlight[]>((valid, item) => {
-            if (!item || !Number.isInteger(item.start) || !Number.isInteger(item.end) ||
-              item.start < 0 || item.end <= item.start || item.end > content.length ||
-              (item.color !== 'yellow' && item.color !== 'blue')) return valid;
-            return updateHighlights(valid, item.start, item.end, item.color);
+        const list = saved?.[index] as { start?: unknown; end?: unknown; color?: unknown }[] | undefined;
+        if (Array.isArray(list)) {
+          loaded[index] = list.reduce<Highlight[]>((valid, item) => {
+            const color: Color | null = item?.color === 'yellow' ? 'yellow' : (item?.color === 'green' || item?.color === 'blue') ? 'green' : null;
+            if (!item || typeof item.start !== 'number' || typeof item.end !== 'number' ||
+              !Number.isInteger(item.start) || !Number.isInteger(item.end) ||
+              item.start < 0 || item.end <= item.start || item.end > content.length || !color) return valid;
+            return updateHighlights(valid, item.start, item.end, color);
           }, []);
         }
       });
@@ -181,7 +184,9 @@ export function ReadingPassage({
   }, [storageKey, stored]);
 
   useEffect(() => {
-    if (!hintMode) setOpenHint(null);
+    setShowHighlights(!hintMode);
+    if (hintMode) setEraser(null);
+    else setOpenHint(null);
   }, [hintMode]);
 
   useEffect(() => {
@@ -317,6 +322,7 @@ export function ReadingPassage({
         next[p] = updateHighlights(next[p] ?? [], snapped.start, snapped.end, brushColor);
       }
       setStored({ key: storageKey, highlights: next });
+      setShowHighlights(true);
       setStroke(null);
       return;
     }
@@ -324,7 +330,7 @@ export function ReadingPassage({
     // Clean single tap (< 6px): if word is already highlighted -> open Eraser icon; else highlight word separately.
     const tapped = state.startPoint;
     const currentMarks = highlights[tapped.p] ?? [];
-    const existingMark = currentMarks.find((m) => m.start <= tapped.ws && m.end >= tapped.we);
+    const existingMark = showHighlights ? currentMarks.find((m) => m.start <= tapped.ws && m.end >= tapped.we) : undefined;
     if (existingMark) {
       const targetEl = document.elementFromPoint(event.clientX, event.clientY);
       const rect = (targetEl instanceof Element ? targetEl.closest('mark') ?? targetEl : null)?.getBoundingClientRect()
@@ -334,6 +340,7 @@ export function ReadingPassage({
     }
 
     setEraser(null);
+    setShowHighlights(true);
     setStored({
       key: storageKey,
       highlights: { ...highlights, [tapped.p]: updateHighlights(currentMarks, tapped.ws, tapped.we, brushColor) },
@@ -365,7 +372,7 @@ export function ReadingPassage({
   }
 
   function renderParagraph(tokens: WordToken[], index: number) {
-    const marks = highlights[index] ?? [];
+    const marks = showHighlights ? (highlights[index] ?? []) : [];
     const spotlight = evidence && evidence.index === index ? evidence : null;
     const paragraphHints = locatedHints.filter((item) => item.range.index === index);
     const previewBounds = stroke ? orderedBounds(stroke.start, stroke.current) : null;
@@ -393,11 +400,13 @@ export function ReadingPassage({
 
     function renderToken(token: WordToken): ReactNode {
       const inPreview = isTokenInPreview(token);
+      const inHint = paragraphHints.some(({ range }) => token.end > range.start && token.start < range.end);
       if (!token.isWord) {
-        return inPreview ? <span className="practice-space" data-preview={brushColor}>{token.text}</span> : token.text;
+        return (inPreview || inHint)
+          ? <span className="practice-space" data-preview={inPreview ? brushColor : undefined} data-hint={inHint ? 'true' : undefined}>{token.text}</span>
+          : token.text;
       }
       const inSpotlight = Boolean(spotlight && token.end > spotlight.start && token.start < spotlight.end);
-      const inHint = paragraphHints.some(({ range }) => token.end > range.start && token.start < range.end);
       const isFirstEvidenceToken = inSpotlight && !attachedEvidenceRef;
       if (isFirstEvidenceToken) attachedEvidenceRef = true;
       const badgeHints = hintEndTokens.get(token.start);
@@ -501,16 +510,31 @@ export function ReadingPassage({
               data-color="yellow"
               aria-pressed={brushColor === 'yellow'}
               aria-label="Màu vàng"
-              onClick={() => { setBrushColor('yellow'); setPickerOpen(false); }}
+              onClick={() => { setBrushColor('yellow'); setShowHighlights(true); setPickerOpen(false); }}
             />
             <button
               type="button"
               className="practice-color-swatch"
-              data-color="blue"
-              aria-pressed={brushColor === 'blue'}
-              aria-label="Màu xanh"
-              onClick={() => { setBrushColor('blue'); setPickerOpen(false); }}
+              data-color="green"
+              aria-pressed={brushColor === 'green'}
+              aria-label="Màu xanh lá"
+              onClick={() => { setBrushColor('green'); setShowHighlights(true); setPickerOpen(false); }}
             />
+            <button
+              type="button"
+              className="practice-swatch-eye"
+              aria-pressed={!showHighlights}
+              aria-label={showHighlights ? 'Ẩn highlight' : 'Hiện highlight'}
+              title={showHighlights ? 'Ẩn highlight' : 'Hiện highlight'}
+              onClick={() => {
+                setShowHighlights((visible) => {
+                  if (visible) setEraser(null);
+                  return !visible;
+                });
+              }}
+            >
+              {showHighlights ? <Eye size={15} aria-hidden="true" /> : <EyeOff size={15} aria-hidden="true" />}
+            </button>
           </div>
         )}
       </div>
