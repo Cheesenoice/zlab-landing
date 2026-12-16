@@ -93,6 +93,24 @@
 .portal-main { width: min(1320px, 100%); margin-inline: auto; padding: clamp(18px, 4vw, 45px); }
 .portal-shell:is([data-section="ADMIN"], [data-section="TEACHER"]) .portal-main { max-width: var(--width-workspace); width: 100%; }
 .portal-bottom-nav { display: none; }
+.portal-shell.portal-student-shell { display: block; }
+.portal-student-topbar { justify-content: center; padding-inline: clamp(14px, 3vw, 32px); min-height: 62px; }
+.portal-student-topbar-inner {
+  display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  width: min(var(--width-public), 100%); margin-inline: auto;
+}
+.portal-student-nav { display: flex; align-items: center; gap: 4px; }
+.portal-student-nav a {
+  display: inline-flex; align-items: center; gap: 7px; min-height: 40px; padding: 6px 12px;
+  border-radius: 999px; font-size: .86rem; font-weight: 700; color: var(--muted-foreground);
+  transition: background-color .15s, color .15s;
+}
+.portal-student-nav a:hover, .portal-student-nav a[aria-current="page"] {
+  background: var(--periwinkle); color: var(--primary);
+}
+.portal-student-actions { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.portal-focus-mode { min-height: 100svh; background: var(--background); }
+.portal-focus-main { min-height: 100svh; }
 .portal-public { display: flex; flex-direction: column; min-height: 100svh; background: var(--background); }
 .portal-public-header { border-bottom: 1px solid var(--border); }
 :is(.portal-public-header, .portal-public-footer) .portal-width { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding-block: 12px; }
@@ -409,6 +427,9 @@
   .landing-preview-grid { gap: 0; }
   :is(.portal-public-header, .landing-page .site-header) :is(.portal-public-desktop-nav, .desktop-nav) { display: none; }
   .portal-public-mobile-menu { display: block; }
+  .portal-student-topbar { min-height: 54px; padding-block: 6px; }
+  .portal-student-nav { display: none; }
+  .portal-student-topbar .portal-account .portal-badge { display: none; }
   .portal-shell[data-section="STUDENT"] {
     --portal-bottom-nav-height: calc(64px + env(safe-area-inset-bottom, 0px));
   }

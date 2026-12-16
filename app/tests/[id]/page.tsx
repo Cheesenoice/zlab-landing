@@ -3,7 +3,6 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { ArrowLeft } from 'lucide-react';
 import { EmptyState } from '@/components/portal/EmptyState';
-import { PublicFrame } from '@/components/portal/PublicFrame';
 import { sampleQuestions, sampleQuiz } from '@/lib/public/data';
 import { SampleTest } from './SampleTest';
 
@@ -27,9 +26,13 @@ export default async function SampleTestPage({ params }: Props) {
   if (!quiz) notFound();
   const questions = sampleQuestions(id);
   return (
-    <PublicFrame current="/tests">
-      <Link className="portal-text-link practice-back" href="/tests"><ArrowLeft size={17} aria-hidden="true" /> Kho đề mẫu</Link>
-      {questions.length ? <SampleTest quiz={quiz} questions={questions} /> : <EmptyState title="Đề này chưa có câu hỏi" />}
-    </PublicFrame>
+    <main className="portal-focus-mode">
+      {questions.length ? <SampleTest quiz={quiz} questions={questions} /> : (
+        <div className="portal-main">
+          <Link className="portal-text-link" href="/tests"><ArrowLeft size={17} aria-hidden="true" /> Kho đề mẫu</Link>
+          <EmptyState title="Đề này chưa có câu hỏi" />
+        </div>
+      )}
+    </main>
   );
 }

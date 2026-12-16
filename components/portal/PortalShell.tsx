@@ -63,6 +63,17 @@ export function PortalShell({ children, user, section }: { children: ReactNode; 
 
   const home = navigation[section][0].href;
   const activeLink = (href: string) => pathname === href || (href !== home && pathname.startsWith(href + '/'));
+  const isStudentFocus = section === 'STUDENT' && pathname.startsWith('/student/quizzes/') && pathname !== '/student/quizzes';
+
+  if (isStudentFocus) {
+    return (
+      <div className="portal-focus-mode" data-section="STUDENT">
+        <a href="#portal-main" className="skip">Đến nội dung</a>
+        <main id="portal-main" className="portal-focus-main" tabIndex={-1}>{children}</main>
+        <Toast message={error} tone="error" onDismiss={clearError} />
+      </div>
+    );
+  }
 
   function nav(compact = false) {
     return (
@@ -79,6 +90,43 @@ export function PortalShell({ children, user, section }: { children: ReactNode; 
           <House size={19} aria-hidden="true" /><span>Trang chủ ZLAB</span>
         </Link>
       </nav>
+    );
+  }
+
+  if (section === 'STUDENT') {
+    return (
+      <div className="portal-shell portal-student-shell" data-section="STUDENT">
+        <a href="#portal-main" className="skip">Đến nội dung</a>
+        <header className="portal-topbar portal-student-topbar">
+          <div className="portal-student-topbar-inner">
+            <Link href={home} className="portal-brand" aria-label="ZLAB">
+              <img src="/assets/logo.avif" alt="" /><span>ZLAB</span>
+            </Link>
+            <nav className="portal-student-nav" aria-label="Điều hướng học viên">
+              {navigation.STUDENT.map(({ href, mobileLabel, icon: Icon }) => (
+                <Link key={href} href={href} aria-current={activeLink(href) ? 'page' : undefined}>
+                  <Icon size={17} aria-hidden="true" /><span>{mobileLabel ?? href}</span>
+                </Link>
+              ))}
+            </nav>
+            <div className="portal-student-actions">
+              <div className="portal-account"><strong>{user.full_name}</strong><StatusBadge status={user.role} /></div>
+              <button type="button" className="portal-button portal-button-quiet portal-logout" onClick={logout} disabled={pending} aria-label="Đăng xuất">
+                <LogOut size={17} aria-hidden="true" /><span>{pending ? 'Đang đăng xuất…' : 'Đăng xuất'}</span>
+              </button>
+            </div>
+          </div>
+        </header>
+        <main id="portal-main" className="portal-main" tabIndex={-1}>{children}</main>
+        <nav className="portal-bottom-nav" aria-label="Điều hướng nhanh">
+          {navigation.STUDENT.map(({ href, mobileLabel, icon: Icon }) => (
+            <Link key={href} href={href} aria-current={activeLink(href) ? 'page' : undefined}>
+              <Icon size={20} aria-hidden="true" /><span>{mobileLabel}</span>
+            </Link>
+          ))}
+        </nav>
+        <Toast message={error} tone="error" onDismiss={clearError} />
+      </div>
     );
   }
 
@@ -114,15 +162,6 @@ export function PortalShell({ children, user, section }: { children: ReactNode; 
         </header>
         <main id="portal-main" className="portal-main" tabIndex={-1}>{children}</main>
       </div>
-      {section === 'STUDENT' && (
-        <nav className="portal-bottom-nav" aria-label="Điều hướng nhanh">
-          {navigation.STUDENT.map(({ href, mobileLabel, icon: Icon }) => (
-            <Link key={href} href={href} aria-current={activeLink(href) ? 'page' : undefined}>
-              <Icon size={20} aria-hidden="true" /><span>{mobileLabel}</span>
-            </Link>
-          ))}
-        </nav>
-      )}
       <Toast message={error} tone="error" onDismiss={clearError} />
     </div>
   );
