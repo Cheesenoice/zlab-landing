@@ -1,4 +1,5 @@
 import { getDb } from '@/lib/db/client';
+import { publicOptions, publicSectionsJson } from '@/lib/api/quizzes';
 import type { CourseCategory, Post, Quiz } from '@/lib/types/zlab';
 import type { LandingContent, PublicClass, PublicCourse, PublicPostPreview, PublicSampleTest } from './shared';
 
@@ -59,28 +60,21 @@ export function publishedPost(slug: string): Post | undefined {
   return plain(getDb().prepare("SELECT * FROM posts WHERE slug = ? AND status = 'PUBLISHED'").get(slug) as unknown as Post | undefined);
 }
 
-export type SampleQuiz = Pick<Quiz, 'id' | 'title' | 'description' | 'subject' | 'category' | 'duration_minutes' | 'skill_type' | 'passage_md' | 'audio_url' | 'writing_prompt' | 'writing_min_words' | 'sections_json'> & {
+export type SampleQuiz = Pick<Quiz, 'id' | 'title' | 'description' | 'subject' | 'category' | 'duration_minutes' | 'skill_type' | 'passage_md' | 'audio_url' | 'writing_prompt' | 'writing_min_words' | 'sections_json' | 'test_code' | 'difficulty_label' | 'note_template_md'> & {
+  class_id: string | null;
+  is_sample: 1;
+  is_published: 1;
   question_count: number;
 };
 
 const sampleSelect = `SELECT q.id, q.title, q.description, q.subject, q.category, q.duration_minutes,
   q.skill_type, q.passage_md, q.audio_url, q.writing_prompt, q.writing_min_words, q.sections_json,
+  q.test_code, q.difficulty_label, q.note_template_md, q.class_id, q.is_sample, q.is_published,
   (SELECT COUNT(*) FROM quiz_questions x WHERE x.quiz_id = q.id) AS question_count
   FROM quizzes q WHERE q.is_published = 1 AND q.is_sample = 1`;
 
 function safeSampleQuiz(row: SampleQuiz): SampleQuiz {
-  const sanitizedSections = row.sections_json ? (() => {
-    try {
-      const sections = JSON.parse(row.sections_json) as unknown;
-      return Array.isArray(sections) ? JSON.stringify(sections.map((entry) => {
-        if (!entry || typeof entry !== 'object' || Array.isArray(entry)) return {};
-        const section = entry as Record<string, unknown>;
-        return Object.fromEntries(['id', 'label', 'instructions_md', 'passage_md', 'audio_url', 'writing_prompt', 'writing_min_words']
-          .filter((key) => Object.hasOwn(section, key)).map((key) => [key, section[key]]));
-      })) : null;
-    } catch { return null; }
-  })() : null;
-  return { ...row, sections_json: sanitizedSections };
+  return { ...row, sections_json: publicSectionsJson(row.sections_json) };
 }
 
 export function sampleQuizzes(): SampleQuiz[] {
@@ -110,7 +104,7 @@ export function sampleQuestions(id: string): SampleQuestion[] {
     FROM quiz_questions x JOIN quizzes q ON q.id = x.quiz_id
     WHERE q.id = ? AND q.is_published = 1 AND q.is_sample = 1 ORDER BY x.order_index, x.id
   `).all(id) as unknown as (Omit<SampleQuestion, 'options'> & { options_json: string })[];
-  return rows.map(({ options_json, ...question }) => ({ ...question, options: JSON.parse(options_json) as string[] }));
+  return rows.map(({ options_json, ...question }) => ({ ...question, options: publicOptions(options_json) }));
 }
 
 function string(value: unknown): string | undefined {

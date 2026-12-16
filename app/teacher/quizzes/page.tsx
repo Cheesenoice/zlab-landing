@@ -9,7 +9,7 @@ import { PageHeader } from '@/components/portal/PageHeader';
 import { StatusBadge } from '@/components/portal/StatusBadge';
 import { Toast } from '@/components/portal/Toast';
 import { SkillBadge, skillLabels } from '@/components/practice/SkillFilter';
-import { computeWritingBand, readWritingRubric, writingCriteria, type WritingBandCriteria } from '@/lib/practice/grading';
+import { acceptedBlankAnswers, computeWritingBand, isBlankQuestion, readWritingRubric, writingCriteria, type WritingBandCriteria } from '@/lib/practice/grading';
 import { SAMPLE_PRACTICE_IMPORTS, validatePracticeImportJson } from '@/lib/practice/import-schema';
 import { fold } from '@/lib/public/editorial';
 import { localDate } from '@/lib/public/shared';
@@ -37,6 +37,7 @@ const endpoint = '/api/teacher/quizzes';
 const sampleScope = 'public-sample';
 const questionTypes = {
   MCQ: 'Trắc nghiệm', TFNG: 'Đúng / Sai / Không có thông tin', FILL_BLANK: 'Điền vào chỗ trống',
+  NOTE_COMPLETION: 'Điền vào ghi chú',
   MATCHING: 'Nối đáp án', ESSAY: 'Tự luận',
 } satisfies Record<PracticeQuestionType, string>;
 const truthOptions = ['TRUE', 'FALSE', 'NOT GIVEN'];
@@ -85,8 +86,7 @@ function readStringArray(serialized: string | null): string[] {
 
 function fromStored(question: QuizQuestion): Question {
   const type = question.question_type ?? 'MCQ';
-  const answers = question.accepted_answers_json ? readStringArray(question.accepted_answers_json)
-    : type === 'FILL_BLANK' ? question.correct_option.split('|') : [];
+  const answers = isBlankQuestion(type) ? acceptedBlankAnswers(question) : [];
   return { key: question.id, id: question.id, question_text: question.question_text,
     options: readStringArray(question.options_json).map(optionText), correct_option: question.correct_option,
     explanation: question.explanation ?? '', points: question.points, question_type: type,
@@ -202,7 +202,7 @@ export default function TeacherQuizzes() {
         || (hasChoices(question.question_type) && (question.options.length < 2 || question.options.some((option) => !option.trim())
           || !question.options.some((_, index) => optionKey(index) === question.correct_option)))
         || (question.question_type === 'TFNG' && !truthOptions.includes(question.correct_option))
-        || (question.question_type === 'FILL_BLANK' && !splitAnswers(question.acceptedAnswers).length));
+        || (isBlankQuestion(question.question_type) && !splitAnswers(question.acceptedAnswers).length));
       if (invalid >= 0) { setError(`Kiểm tra nội dung, đáp án và điểm của câu ${invalid + 1}.`); return; }
     }
     const original = items?.managed.find(({ id }) => id === editor.id);
@@ -218,7 +218,7 @@ export default function TeacherQuizzes() {
     const outgoing = !editor.id || editor.questionsChanged ? {
       ...meta,
       questions: editor.questions.map(({ key, acceptedAnswers, ...question }, index) => {
-        const accepted = question.question_type === 'FILL_BLANK' ? splitAnswers(acceptedAnswers) : null;
+        const accepted = isBlankQuestion(question.question_type) ? splitAnswers(acceptedAnswers) : null;
         return {
           ...question, order_index: index + 1,
           options: hasChoices(question.question_type) ? question.options : question.question_type === 'TFNG' ? truthOptions : [],
@@ -415,7 +415,7 @@ export default function TeacherQuizzes() {
                 <label htmlFor={`${prefix}-answer`}>Đáp án đúng</label><select id={`${prefix}-answer`} value={question.correct_option} onChange={(event) => update({ correct_option: event.target.value })}>
                   {correctOptions.map((label) => <option key={label}>{label}</option>)}
                 </select></div>}
-              {question.question_type === 'FILL_BLANK' && <div className="portal-field portal-field-wide">
+              {isBlankQuestion(question.question_type) && <div className="portal-field portal-field-wide">
                 <label htmlFor={`${prefix}-accepted`}>Các đáp án được chấp nhận</label>
                 <input id={`${prefix}-accepted`} required maxLength={10000} value={question.acceptedAnswers}
                   onChange={(event) => update({ acceptedAnswers: event.target.value })} placeholder="Tách các đáp án bằng dấu phẩy hoặc dấu |" />
@@ -431,7 +431,7 @@ export default function TeacherQuizzes() {
       </form>
     </Modal>}
     {scanOpen && <Modal open onOpenChange={(open) => { if (!open && !scanning) setScanOpen(false); }} title="Nhập đề từ JSON (Chuẩn AI Scan)"
-      description="Dán JSON theo chuẩn ZlabPracticeImportV1 để tạo một đề nháp hoàn chỉnh. Giai đoạn tiếp theo sẽ dùng Gemini Vision để chuyển ảnh đề thi sang định dạng này.">
+      description="Dán JSON theo mẫu V1 hoặc V2 để tạo đề nháp.">
       <form className="portal-form practice-teacher" onSubmit={scan}>
         <div className="portal-actions">
           {importSkills.map((skill) => <button key={skill} className="portal-btn portal-btn-secondary" type="button" disabled={scanning}

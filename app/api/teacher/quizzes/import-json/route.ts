@@ -23,15 +23,22 @@ export async function POST(request: Request) {
         audio_script: sections.map((section) => section.audio_script).filter(Boolean).join('\n\n') || null,
         writing_prompt: sections.find((section) => section.writing_prompt)?.writing_prompt ?? null,
         writing_min_words: sections.find((section) => section.writing_min_words)?.writing_min_words ?? null,
-        sections_json: JSON.stringify(sections.map(({ questions: _questions, ...section }) => section)),
-        import_schema_version: '1',
+        sections_json: JSON.stringify(sections.map(({ id, label, instructions_md, passage_md, audio_url, audio_script,
+          writing_prompt, writing_min_words }) => ({ id, label, instructions_md, passage_md, audio_url, audio_script,
+          writing_prompt, writing_min_words }))),
+        import_schema_version: String(payload.schema_version ?? 1),
+        test_code: payload.test_code ?? null,
+        difficulty_label: payload.difficulty_label ?? null,
+        note_template_md: payload.note_template_md ?? null,
+        vocabulary_json: payload.vocabulary ? JSON.stringify(payload.vocabulary) : null,
       };
       const names = Object.keys(values);
       db.prepare(`INSERT INTO quizzes (${names.join(', ')}) VALUES (${names.map(() => '?').join(', ')})`).run(...Object.values(values));
       const insertQuestion = db.prepare(`INSERT INTO quiz_questions
         (id, quiz_id, order_index, question_text, options_json, correct_option, explanation, points,
-         question_type, section_label, accepted_answers_json)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
+         question_type, section_label, accepted_answers_json, evidence_id, evidence_paragraph, evidence_quote,
+         explanation_steps_json)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
       let offset = 0;
       for (const section of sections) {
         for (const question of section.questions) {
@@ -40,7 +47,9 @@ export async function POST(request: Request) {
           const accepted = question.accepted_answers ? JSON.stringify(question.accepted_answers) : null;
           insertQuestion.run(question.id, id, offset + question.order_index, question.question_text,
             JSON.stringify(options), correct, question.explanation ?? null, question.points,
-            question.question_type, section.label, accepted);
+            question.question_type, section.label, accepted, question.evidence_id ?? null,
+            question.evidence_paragraph ?? null, question.evidence_quote ?? null,
+            question.explanation_steps ? JSON.stringify(question.explanation_steps) : null);
         }
         offset += Math.max(...section.questions.map((question) => question.order_index));
       }

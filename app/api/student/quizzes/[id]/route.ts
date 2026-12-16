@@ -1,7 +1,7 @@
 import { getSessionUser } from '@/lib/auth/session';
 import { one } from '@/lib/api/db';
 import { fail, json, respond, type IdContext } from '@/lib/api/http';
-import { attemptReview, availableQuiz, publicQuestion, publicSectionsJson, questionsForQuiz } from '@/lib/api/quizzes';
+import { attemptReview, availableQuiz, publicQuestion, publicQuiz, questionsForQuiz, reviewDetails } from '@/lib/api/quizzes';
 import type { QuizAttempt } from '@/lib/types/zlab';
 
 export async function GET(request: Request, { params }: IdContext) {
@@ -22,20 +22,14 @@ export async function GET(request: Request, { params }: IdContext) {
       if (attemptId !== null) fail(404, 'Attempt not found');
       fail(403, 'Review requires your own submitted attempt');
     }
+    const quiz = availableQuiz(id, user);
+    const safeQuiz = publicQuiz(quiz);
     if (review && attempt) {
       const { answers_json, ...latestAttempt } = attempt;
-      const quiz = availableQuiz(id, user);
-      return json({ quiz: { id: quiz.id, title: quiz.title, subject: quiz.subject, category: quiz.category,
-        description: quiz.description, duration_minutes: quiz.duration_minutes, skill_type: quiz.skill_type,
-        passage_md: quiz.passage_md, audio_url: quiz.audio_url, audio_script: quiz.skill_type === 'LISTENING' ? quiz.audio_script : null,
-        writing_prompt: quiz.writing_prompt, writing_min_words: quiz.writing_min_words, sections_json: publicSectionsJson(quiz.sections_json) },
-        questions: attemptReview(answers_json, id), latest_attempt: latestAttempt });
+      const questions = attemptReview(answers_json, id);
+      const details = reviewDetails(quiz, questions);
+      return json({ quiz: { ...safeQuiz, audio_script: details.audio_script }, questions, latest_attempt: latestAttempt, ...details });
     }
-    const quiz = availableQuiz(id, user);
-    const safeQuiz = { id: quiz.id, title: quiz.title, subject: quiz.subject, category: quiz.category,
-      description: quiz.description, duration_minutes: quiz.duration_minutes, skill_type: quiz.skill_type,
-      passage_md: quiz.passage_md, audio_url: quiz.audio_url, writing_prompt: quiz.writing_prompt,
-      writing_min_words: quiz.writing_min_words, sections_json: publicSectionsJson(quiz.sections_json) };
     return json({ quiz: safeQuiz, questions: questionsForQuiz(id).map(publicQuestion), has_submitted: Boolean(attempt) });
   });
 }

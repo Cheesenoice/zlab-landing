@@ -131,8 +131,28 @@ export interface AssignmentSubmission {
 }
 
 export type PracticeSkillType = 'GENERAL' | 'READING' | 'LISTENING' | 'WRITING';
-export type PracticeQuestionType = 'MCQ' | 'TFNG' | 'FILL_BLANK' | 'MATCHING' | 'ESSAY';
+export type PracticeQuestionType = 'MCQ' | 'TFNG' | 'FILL_BLANK' | 'NOTE_COMPLETION' | 'MATCHING' | 'ESSAY';
 export type PracticeGradingStatus = 'AUTO_GRADED' | 'PENDING_REVIEW' | 'GRADED';
+
+export interface PracticeVocabularyItem {
+  word: string;
+  pos?: string;
+  ipa?: string;
+  meaning_vi: string;
+  example?: string;
+}
+
+export interface LinearExplanationStep {
+  title: string;
+  body: string;
+  highlight_quote?: string;
+}
+
+export interface LinearExplanationData {
+  steps: LinearExplanationStep[];
+  paraphrases?: { question_text: string; passage_text: string }[];
+  distractor_note?: string;
+}
 
 export type WritingRubric = {
   coherence_cohesion: number;
@@ -144,14 +164,19 @@ export type WritingRubric = {
   | { task_response: number; task_achievement?: never }
 );
 
-type PracticeImportQuestionBase = Pick<QuizQuestion, 'order_index' | 'question_text' | 'explanation' | 'points'> & {
+type PracticeImportQuestionBase = Pick<QuizQuestion, 'order_index' | 'question_text' | 'points'> & {
   id: string;
+  explanation?: string | null;
+  evidence_id?: string;
+  evidence_paragraph?: number;
+  evidence_quote?: string;
+  explanation_steps?: LinearExplanationData;
 };
 
 export type PracticeImportQuestionV1 = PracticeImportQuestionBase & (
   | { question_type: 'MCQ' | 'MATCHING'; options: string[]; correct_option: string; accepted_answers?: [] }
   | { question_type: 'TFNG'; options: ['TRUE', 'FALSE', 'NOT GIVEN']; correct_option: 'TRUE' | 'FALSE' | 'NOT GIVEN'; accepted_answers?: [] }
-  | { question_type: 'FILL_BLANK'; options?: []; correct_option?: null; accepted_answers: [string, ...string[]] }
+  | { question_type: 'FILL_BLANK' | 'NOTE_COMPLETION'; options?: []; correct_option?: null; accepted_answers: [string, ...string[]] }
   | { question_type: 'ESSAY'; options?: []; correct_option?: null; accepted_answers?: [] }
 );
 
@@ -168,13 +193,21 @@ export interface PracticeImportSectionV1 {
 }
 
 export interface ZlabPracticeImportV1 {
-  schema_version: 1;
+  schema_version?: 1 | 2;
+  test_code?: string;
+  difficulty_label?: string;
+  note_template_md?: string;
+  vocabulary?: PracticeVocabularyItem[];
   title: string;
   subject: string;
   category: string;
   skill_type: PracticeSkillType;
   duration_minutes: number;
   sections: PracticeImportSectionV1[];
+}
+
+export interface ZlabPracticeImportV2 extends ZlabPracticeImportV1 {
+  schema_version: 2;
 }
 
 export interface Quiz {
@@ -189,6 +222,10 @@ export interface Quiz {
   writing_min_words: number | null;
   sections_json: string | null;
   import_schema_version: string | null;
+  vocabulary_json: string | null;
+  note_template_md: string | null;
+  test_code: string | null;
+  difficulty_label: string | null;
 }
 export interface QuizQuestion {
   id: string; quiz_id: string; order_index: number; question_text: string; options_json: string;
@@ -196,6 +233,10 @@ export interface QuizQuestion {
   question_type: PracticeQuestionType;
   section_label: string | null;
   accepted_answers_json: string | null;
+  evidence_id: string | null;
+  evidence_paragraph: number | null;
+  evidence_quote: string | null;
+  explanation_steps_json: string | null;
 }
 export interface QuizAttempt {
   id: string; quiz_id: string; student_id: string; answers_json: string; score: number | null;

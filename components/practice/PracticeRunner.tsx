@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { ArrowRight, BookOpen, Check, Clock3, Headphones, PencilLine, RotateCcw, Send } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Modal } from '@/components/portal/Modal';
-import { countWords, readWritingRubric, writingCriteria } from '@/lib/practice/grading';
+import { countWords, isBlankQuestion, readWritingRubric, writingCriteria } from '@/lib/practice/grading';
 import type { PracticeGradingStatus, Quiz, QuizQuestion } from '@/lib/types/zlab';
 import { ReadingPassage } from './ReadingPassage';
 import { SkillBadge } from './SkillFilter';
@@ -82,7 +82,7 @@ function QuestionInput({ question, number, value, onChange }: {
   question: PracticeQuestion; number: number; value: string; onChange: (value: string) => void;
 }) {
   const label = `Đáp án câu ${number}`;
-  if (question.question_type === 'FILL_BLANK') return <input className="practice-input" aria-label={label}
+  if (isBlankQuestion(question.question_type)) return <input className="practice-input" aria-label={label}
     value={value} onChange={(event) => onChange(event.target.value)} autoComplete="off" maxLength={20000} placeholder="Nhập đáp án..." />;
   if (question.question_type === 'ESSAY') return <textarea className="practice-input" aria-label={label} rows={5}
     maxLength={20000} value={value} onChange={(event) => onChange(event.target.value)} placeholder="Nhập câu trả lời..." />;

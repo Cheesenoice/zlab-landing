@@ -11,7 +11,9 @@ export async function GET(_request: Request, { params }: IdContext) {
       quiz,
       questions: questionsForQuiz(id),
       attempts: all(`
-        SELECT a.*, u.full_name AS student_name FROM quiz_attempts a
+        SELECT a.id, a.quiz_id, a.student_id, a.score, a.max_score, a.started_at, a.submitted_at,
+          a.teacher_feedback, a.writing_text, a.word_count, a.rubric_json, a.grading_status, u.full_name AS student_name
+        FROM quiz_attempts a
         JOIN users u ON u.id = a.student_id WHERE a.quiz_id = ?
         ORDER BY a.submitted_at DESC, a.started_at DESC, a.id`, id),
     });

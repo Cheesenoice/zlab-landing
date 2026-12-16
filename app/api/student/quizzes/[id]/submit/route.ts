@@ -2,8 +2,8 @@ import { randomUUID } from 'node:crypto';
 import { getSessionUser } from '@/lib/auth/session';
 import { now, run, transaction } from '@/lib/api/db';
 import { body, date, fail, json, object, respond, text, type IdContext } from '@/lib/api/http';
-import { availableQuiz, questionsForQuiz, reviewQuestion } from '@/lib/api/quizzes';
-import { countWords, gradeQuestion } from '@/lib/practice/grading';
+import { availableQuiz, questionsForQuiz, reviewDetails, reviewQuestion } from '@/lib/api/quizzes';
+import { countWords } from '@/lib/practice/grading';
 
 function startTime(input: unknown, submittedAt: string): string {
   if (input === undefined) return submittedAt;
@@ -24,7 +24,7 @@ export async function POST(request: Request, { params }: IdContext) {
     const submittedAt = now();
     const startedAt = startTime(input.startedAt, submittedAt);
     const rawAnswers = object(input.answers ?? {}, 'answers');
-    const answers: Record<string, string> = {};
+    const answers: Record<string, string> = Object.create(null);
     for (const [questionId, value] of Object.entries(rawAnswers)) {
       if (typeof value !== 'string') fail(400, 'Each answer must be a string');
       if (value.trim()) answers[questionId] = text(value, 'answer', 20_000);
@@ -40,10 +40,8 @@ export async function POST(request: Request, { params }: IdContext) {
       for (const questionId of Object.keys(answers)) if (!questionsById.has(questionId)) fail(400, 'An answer references a question outside this quiz');
       const writing = currentQuiz.skill_type === 'WRITING';
       const review = questions.map((question) => {
-        const answer = answers[question.id] ?? null;
-        if (writing) return { ...reviewQuestion(question, answer), is_correct: null, awarded_points: 0 };
-        const grade = gradeQuestion(question, answer);
-        return { ...reviewQuestion(question, answer), is_correct: grade.is_correct, awarded_points: grade.earned };
+        const result = reviewQuestion(question, answers[question.id] ?? null);
+        return writing ? { ...result, is_correct: null, awarded_points: 0 } : result;
       });
       const score = writing ? null : review.reduce((sum, question) => sum + question.awarded_points, 0);
       const maxScore = writing ? 9 : review.reduce((sum, question) => sum + question.points, 0);
@@ -58,7 +56,7 @@ export async function POST(request: Request, { params }: IdContext) {
       }
       return json({ attemptId, score, maxScore, grading_status: writing ? 'PENDING_REVIEW' : 'AUTO_GRADED',
         word_count: writing ? countWords(writingText) : null, review,
-        audio_script: currentQuiz.skill_type === 'LISTENING' ? currentQuiz.audio_script : null }, attemptId ? 201 : 200);
+        ...reviewDetails(currentQuiz, review) }, attemptId ? 201 : 200);
     });
   });
 }

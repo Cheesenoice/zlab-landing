@@ -29,7 +29,7 @@ export function studentAttempts(userId: string, limit: number) {
 export function studentQuizzes(user: SessionUser, pending = false) {
   const quizzes = all<{ sections_json: string | null }>(`SELECT q.id, q.class_id, q.title, q.subject, q.category, q.description, q.duration_minutes,
       q.is_sample, q.is_published, q.created_by, q.created_at, q.skill_type, q.passage_md, q.audio_url,
-      q.writing_prompt, q.writing_min_words, q.sections_json,
+      q.writing_prompt, q.writing_min_words, q.sections_json, q.test_code, q.difficulty_label, q.note_template_md,
       (SELECT COUNT(*) FROM quiz_questions x WHERE x.quiz_id = q.id) AS question_count
     FROM quizzes q WHERE q.is_published = 1 AND (q.is_sample = 1 OR ? = 'ADMIN' OR EXISTS (
       SELECT 1 FROM class_enrollments e WHERE e.class_id = q.class_id AND e.student_id = ? AND e.status = 'ACTIVE'

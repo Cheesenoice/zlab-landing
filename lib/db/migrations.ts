@@ -246,6 +246,49 @@ const migrations: readonly Migration[] = [
       CREATE INDEX IF NOT EXISTS idx_assignment_submissions_file ON assignment_submissions(file_url);
     `),
   },
+  {
+    id: '007_v3_rich_practice_review',
+    up(db) {
+      addMissingColumns(db, 'quizzes', {
+        vocabulary_json: 'TEXT',
+        note_template_md: 'TEXT',
+        test_code: 'TEXT',
+        difficulty_label: 'TEXT',
+      });
+      // SQLite cannot change the question type CHECK constraint in place.
+      db.exec(`
+        CREATE TABLE quiz_questions_v3 (
+          id TEXT PRIMARY KEY,
+          quiz_id TEXT NOT NULL REFERENCES quizzes(id) ON DELETE CASCADE,
+          order_index INTEGER NOT NULL,
+          question_text TEXT NOT NULL,
+          options_json TEXT NOT NULL,
+          correct_option TEXT NOT NULL,
+          explanation TEXT,
+          points INTEGER NOT NULL DEFAULT 1 CHECK (points > 0),
+          question_type TEXT NOT NULL DEFAULT 'MCQ' CHECK (question_type IN
+            ('MCQ', 'TFNG', 'FILL_BLANK', 'NOTE_COMPLETION', 'MATCHING', 'ESSAY')),
+          section_label TEXT,
+          accepted_answers_json TEXT,
+          UNIQUE (quiz_id, order_index)
+        );
+        INSERT INTO quiz_questions_v3
+          (id, quiz_id, order_index, question_text, options_json, correct_option, explanation,
+           points, question_type, section_label, accepted_answers_json)
+        SELECT id, quiz_id, order_index, question_text, options_json, correct_option, explanation,
+          points, question_type, section_label, accepted_answers_json
+        FROM quiz_questions;
+        DROP TABLE quiz_questions;
+        ALTER TABLE quiz_questions_v3 RENAME TO quiz_questions;
+      `);
+      addMissingColumns(db, 'quiz_questions', {
+        evidence_id: 'TEXT',
+        evidence_paragraph: 'INTEGER',
+        evidence_quote: 'TEXT',
+        explanation_steps_json: 'TEXT',
+      });
+    },
+  },
 ];
 
 export function runMigrations(db: DatabaseSync): void {
