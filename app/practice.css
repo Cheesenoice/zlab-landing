@@ -443,8 +443,8 @@
   border-color: var(--practice-ink);
   color: var(--practice-ink);
 }
-.practice-word[data-preview="yellow"] { background: var(--practice-yellow); border-radius: 3px; }
-.practice-word[data-preview="blue"] { background: var(--practice-tint); border-radius: 3px; }
+:is(.practice-word, .practice-space)[data-preview="yellow"] { background: var(--practice-yellow); }
+:is(.practice-word, .practice-space)[data-preview="blue"] { background: var(--practice-tint); }
 .practice-hint-badge {
   display: inline-grid;
   place-items: center;

@@ -16,6 +16,7 @@ type PointerState = {
   startY: number;
   startPoint: WordPoint;
   currentPoint: WordPoint;
+  anchorMark: Highlight | null;
   mode: 'pending' | 'highlight' | 'scroll';
 };
 type EraserTarget = { p: number; mark: Highlight; rect: DOMRect };
@@ -30,23 +31,7 @@ export type ReadingHint = {
   explanation?: string | null;
 };
 
-function mergeAdjacentHighlights(highlights: Highlight[], content: string): Highlight[] {
-  if (highlights.length <= 1) return highlights;
-  const sorted = [...highlights].sort((a, b) => a.start - b.start);
-  const merged: Highlight[] = [sorted[0]];
-  for (let i = 1; i < sorted.length; i++) {
-    const prev = merged[merged.length - 1];
-    const curr = sorted[i];
-    if (prev.color === curr.color && (curr.start <= prev.end || /^\s*$/.test(content.slice(prev.end, curr.start)))) {
-      merged[merged.length - 1] = { start: prev.start, end: Math.max(prev.end, curr.end), color: prev.color };
-    } else {
-      merged.push(curr);
-    }
-  }
-  return merged;
-}
-
-function updateHighlights(highlights: Highlight[], start: number, end: number, color: Color | undefined, content: string): Highlight[] {
+function updateHighlights(highlights: Highlight[], start: number, end: number, color?: Color): Highlight[] {
   const remaining = highlights.flatMap((highlight) => {
     if (highlight.end <= start || end <= highlight.start) return [highlight];
     return [
@@ -55,7 +40,7 @@ function updateHighlights(highlights: Highlight[], start: number, end: number, c
     ];
   });
   if (color) remaining.push({ start, end, color });
-  return mergeAdjacentHighlights(remaining, content);
+  return remaining.sort((first, second) => first.start - second.start);
 }
 
 // Keep source offsets even when whitespace collapses or an apostrophe changes.
@@ -106,7 +91,12 @@ function snapToWords(tokens: WordToken[], rawStart: number, rawEnd: number): { s
   return { start: overlapping[0].start, end: overlapping[overlapping.length - 1].end };
 }
 
-function readWordElement(target: EventTarget | null): { point: WordPoint; element: HTMLElement } | null {
+function orderedBounds(a: WordPoint, b: WordPoint): [WordPoint, WordPoint] {
+  if (a.p < b.p || (a.p === b.p && a.ws <= b.ws)) return [a, b];
+  return [b, a];
+}
+
+function readWordElement(target: EventTarget | null): WordPoint | null {
   if (!(target instanceof Element)) return null;
   const el = target.closest<HTMLElement>('[data-p][data-ws][data-we]');
   if (!el) return null;
@@ -114,7 +104,7 @@ function readWordElement(target: EventTarget | null): { point: WordPoint; elemen
   const ws = Number(el.dataset.ws);
   const we = Number(el.dataset.we);
   if (!Number.isInteger(p) || !Number.isInteger(ws) || !Number.isInteger(we)) return null;
-  return { point: { p, ws, we }, element: el };
+  return { p, ws, we };
 }
 
 export function ReadingPassage({
@@ -174,7 +164,7 @@ export function ReadingPassage({
             if (!item || !Number.isInteger(item.start) || !Number.isInteger(item.end) ||
               item.start < 0 || item.end <= item.start || item.end > content.length ||
               (item.color !== 'yellow' && item.color !== 'blue')) return valid;
-            return updateHighlights(valid, item.start, item.end, item.color, content);
+            return updateHighlights(valid, item.start, item.end, item.color);
           }, []);
         }
       });
@@ -228,18 +218,28 @@ export function ReadingPassage({
     if (evidence) evidenceMark.current?.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'nearest' });
   }, [evidence]);
 
+  function effectiveStartPoint(state: PointerState, current: WordPoint): WordPoint {
+    if (!state.anchorMark || state.anchorMark.color !== brushColor) return state.startPoint;
+    if (current.p > state.startPoint.p || (current.p === state.startPoint.p && current.we >= state.anchorMark.end)) {
+      return { p: state.startPoint.p, ws: state.anchorMark.start, we: state.anchorMark.end };
+    }
+    return { p: state.startPoint.p, ws: state.anchorMark.start, we: state.anchorMark.end };
+  }
+
   function handlePointerDown(event: ReactPointerEvent<HTMLDivElement>) {
     if (event.pointerType === 'mouse' && event.button !== 0) return;
     if (event.target instanceof Element && event.target.closest('.practice-hint-badge')) return;
-    const hit = readWordElement(event.target);
-    if (!hit) return;
+    const point = readWordElement(event.target);
+    if (!point) return;
     setPickerOpen(false);
+    const anchorMark = (highlights[point.p] ?? []).find((m) => m.start <= point.ws && m.end >= point.we) ?? null;
     pointerRef.current = {
       pointerId: event.pointerId,
       startX: event.clientX,
       startY: event.clientY,
-      startPoint: hit.point,
-      currentPoint: hit.point,
+      startPoint: point,
+      currentPoint: point,
+      anchorMark,
       mode: 'pending',
     };
   }
@@ -252,35 +252,40 @@ export function ReadingPassage({
     const dy = event.clientY - state.startY;
 
     if (state.mode === 'pending') {
-      if (Math.abs(dy) > 10 && Math.abs(dy) >= Math.abs(dx)) {
+      if (Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx) * 1.15) {
         state.mode = 'scroll';
         setStroke(null);
         return;
       }
-      if (Math.abs(dx) >= 8 && Math.abs(dx) > Math.abs(dy)) {
+      if (Math.abs(dx) >= 6 && Math.abs(dx) >= Math.abs(dy) * 0.85) {
         state.mode = 'highlight';
         setEraser(null);
+        if (passageNode.current) passageNode.current.style.touchAction = 'none';
         try { passageNode.current?.setPointerCapture(event.pointerId); } catch { /* Ignore capture error. */ }
-        setStroke({ start: state.startPoint, current: state.currentPoint });
+        setStroke({ start: effectiveStartPoint(state, state.currentPoint), current: state.currentPoint });
       } else {
         return;
       }
     }
 
-    // Horizontal-only line tracking: lock Y near startY so finger drift doesn't jump lines.
-    const clampedY = Math.min(state.startY + 18, Math.max(state.startY - 18, event.clientY));
-    const el = document.elementFromPoint(event.clientX, clampedY);
-    const hit = readWordElement(el);
-    if (!hit || hit.point.p !== state.startPoint.p) return;
-    if (hit.point.ws === state.currentPoint.ws) return;
-    state.currentPoint = hit.point;
-    setStroke({ start: state.startPoint, current: hit.point });
+    event.preventDefault();
+    const el = document.elementFromPoint(event.clientX, event.clientY);
+    const point = readWordElement(el);
+    if (!point) return;
+    if (point.p === state.currentPoint.p && point.ws === state.currentPoint.ws) return;
+    state.currentPoint = point;
+    setStroke({ start: effectiveStartPoint(state, point), current: point });
+  }
+
+  function resetTouchAction() {
+    if (passageNode.current) passageNode.current.style.touchAction = '';
   }
 
   function handlePointerUp(event: ReactPointerEvent<HTMLDivElement>) {
     const state = pointerRef.current;
     if (!state || state.pointerId !== event.pointerId) return;
     pointerRef.current = null;
+    resetTouchAction();
     try {
       if (passageNode.current?.hasPointerCapture(event.pointerId)) {
         passageNode.current.releasePointerCapture(event.pointerId);
@@ -292,38 +297,39 @@ export function ReadingPassage({
       return;
     }
 
-    const p = state.startPoint.p;
-    const content = paragraphs[p]?.content ?? '';
-    const tokens = paragraphs[p]?.tokens ?? [];
-    const currentMarks = highlights[p] ?? [];
-
     if (state.mode === 'highlight') {
-      const from = Math.min(state.startPoint.ws, state.currentPoint.ws);
-      const to = Math.max(state.startPoint.we, state.currentPoint.we);
-      const snapped = snapToWords(tokens, from, to);
-      setStored({
-        key: storageKey,
-        highlights: { ...highlights, [p]: updateHighlights(currentMarks, snapped.start, snapped.end, brushColor, content) },
-      });
+      const startAnchor = effectiveStartPoint(state, state.currentPoint);
+      const [from, to] = orderedBounds(startAnchor, state.currentPoint);
+      const next = { ...highlights };
+      for (let p = from.p; p <= to.p; p++) {
+        const tokens = paragraphs[p]?.tokens ?? [];
+        if (!tokens.length) continue;
+        const rawStart = p === from.p ? from.ws : 0;
+        const rawEnd = p === to.p ? to.we : tokens[tokens.length - 1].end;
+        const snapped = snapToWords(tokens, rawStart, rawEnd);
+        next[p] = updateHighlights(next[p] ?? [], snapped.start, snapped.end, brushColor);
+      }
+      setStored({ key: storageKey, highlights: next });
       setStroke(null);
       return;
     }
 
-    // Clean single tap (< 8px): if word is already highlighted -> open Eraser icon; else highlight word.
+    // Clean single tap (< 6px): if word is already highlighted -> open Eraser icon; else highlight word separately.
     const tapped = state.startPoint;
+    const currentMarks = highlights[tapped.p] ?? [];
     const existingMark = currentMarks.find((m) => m.start <= tapped.ws && m.end >= tapped.we);
     if (existingMark) {
       const targetEl = document.elementFromPoint(event.clientX, event.clientY);
       const rect = (targetEl instanceof Element ? targetEl.closest('mark') ?? targetEl : null)?.getBoundingClientRect()
         ?? new DOMRect(event.clientX - 18, event.clientY - 18, 36, 24);
-      setEraser({ p, mark: existingMark, rect });
+      setEraser({ p: tapped.p, mark: existingMark, rect });
       return;
     }
 
     setEraser(null);
     setStored({
       key: storageKey,
-      highlights: { ...highlights, [p]: updateHighlights(currentMarks, tapped.ws, tapped.we, brushColor, content) },
+      highlights: { ...highlights, [tapped.p]: updateHighlights(currentMarks, tapped.ws, tapped.we, brushColor) },
     });
   }
 
@@ -331,6 +337,7 @@ export function ReadingPassage({
     const state = pointerRef.current;
     if (!state || state.pointerId !== event.pointerId) return;
     pointerRef.current = null;
+    resetTouchAction();
     setStroke(null);
     try {
       if (passageNode.current?.hasPointerCapture(event.pointerId)) {
@@ -342,11 +349,10 @@ export function ReadingPassage({
   function removeEraserHighlight() {
     if (!eraser) return;
     const { p, mark } = eraser;
-    const content = paragraphs[p]?.content ?? '';
     const currentMarks = highlights[p] ?? [];
     setStored({
       key: storageKey,
-      highlights: { ...highlights, [p]: updateHighlights(currentMarks, mark.start, mark.end, undefined, content) },
+      highlights: { ...highlights, [p]: updateHighlights(currentMarks, mark.start, mark.end, undefined) },
     });
     setEraser(null);
   }
@@ -355,8 +361,8 @@ export function ReadingPassage({
     const marks = highlights[index] ?? [];
     const spotlight = evidence && evidence.index === index ? evidence : null;
     const paragraphHints = locatedHints.filter((item) => item.range.index === index);
-    const previewFrom = stroke && stroke.start.p === index ? Math.min(stroke.start.ws, stroke.current.ws) : -1;
-    const previewTo = stroke && stroke.start.p === index ? Math.max(stroke.start.we, stroke.current.we) : -1;
+    const previewBounds = stroke ? orderedBounds(stroke.start, stroke.current) : null;
+    const inPreviewParagraph = Boolean(previewBounds && index >= previewBounds[0].p && index <= previewBounds[1].p);
     let attachedEvidenceRef = false;
 
     const hintEndTokens = new Map<number, ReadingHint[]>();
@@ -369,11 +375,22 @@ export function ReadingPassage({
       }
     }
 
+    function isTokenInPreview(token: WordToken) {
+      if (!inPreviewParagraph || !previewBounds) return false;
+      const [from, to] = previewBounds;
+      if (index > from.p && index < to.p) return true;
+      if (index === from.p && index === to.p) return token.end > from.ws && token.start < to.we;
+      if (index === from.p) return token.end > from.ws;
+      return token.start < to.we;
+    }
+
     function renderToken(token: WordToken): ReactNode {
-      if (!token.isWord) return token.text;
+      const inPreview = isTokenInPreview(token);
+      if (!token.isWord) {
+        return inPreview ? <span className="practice-space" data-preview={brushColor}>{token.text}</span> : token.text;
+      }
       const inSpotlight = Boolean(spotlight && token.end > spotlight.start && token.start < spotlight.end);
       const inHint = paragraphHints.some(({ range }) => token.end > range.start && token.start < range.end);
-      const inPreview = previewFrom >= 0 && token.end > previewFrom && token.start < previewTo;
       const isFirstEvidenceToken = inSpotlight && !attachedEvidenceRef;
       if (isFirstEvidenceToken) attachedEvidenceRef = true;
       const badgeHints = hintEndTokens.get(token.start);
