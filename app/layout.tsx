@@ -1,4 +1,4 @@
-import type {Metadata} from 'next';
+import type { Metadata, Viewport } from 'next';
 import {Be_Vietnam_Pro,Space_Grotesk} from 'next/font/google';
 import './globals.css';
 import './portal.css';
@@ -6,6 +6,13 @@ import './practice.css';
 import { siteOrigin } from '@/lib/site-origin';
 const vietnam=Be_Vietnam_Pro({weight:['400','500','600','700','800'],subsets:['latin','vietnamese'],variable:'--font-body',display:'swap'});
 const space=Space_Grotesk({weight:['600','700'],subsets:['latin'],variable:'--font-mark',display:'swap'});
+export const viewport: Viewport = {
+  width: 'device-width',
+  initialScale: 1,
+  viewportFit: 'cover',
+  interactiveWidget: 'resizes-content',
+};
+
 export const metadata:Metadata={
   metadataBase:new URL(siteOrigin()),
   title:'ZLAB — Học hết mình. Bật chất riêng bạn.',

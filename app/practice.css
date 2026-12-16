@@ -621,7 +621,7 @@
   border-bottom: 2px solid var(--practice-blue);
   border-radius: 6px 6px 0 0;
   background: var(--practice-surface);
-  font-size: .92rem;
+  font-size: max(16px, 1rem);
   font-weight: 600;
 }
 
@@ -889,16 +889,19 @@
   .practice-runner[data-active="true"] { padding-bottom: 16px; }
   .practice-runner[data-active="true"][data-reading="true"] {
     position: fixed;
-    inset: 0;
+    top: var(--mobile-vtop, 0px);
+    left: 0;
+    right: 0;
+    bottom: auto;
     z-index: 20;
     display: flex;
     flex-direction: column;
     width: 100%;
-    height: 100%;
+    height: var(--mobile-vh, 100dvh);
     padding: 0;
     margin: 0;
     overflow: hidden;
-    background: var(--practice-paper);
+    background: var(--practice-surface);
   }
   .practice-runner[data-active="true"][data-reading="true"] .practice-header {
     position: relative;

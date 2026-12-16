@@ -531,7 +531,7 @@ export function ReadingPassage({
               <button
                 type="button"
                 aria-label="Giảm cỡ chữ"
-                disabled={fontSize <= 14}
+                disabled={fontSize <= 8}
                 onClick={() => onFontSizeChange(fontSize - 1)}
               >
                 <Minus size={15} aria-hidden="true" />

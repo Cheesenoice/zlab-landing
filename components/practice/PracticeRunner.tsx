@@ -354,15 +354,36 @@ export function PracticeRunner({ quiz, questions, initialResult, draftOwner, lat
       if (saved?.dock && ['right', 'left', 'bottom', 'top'].includes(saved.dock)) setDock(saved.dock);
       if (typeof saved?.offset === 'number' && Number.isFinite(saved.offset)) setDockOffset(Math.min(82, Math.max(18, saved.offset)));
       const savedSize = Number(localStorage.getItem('zlab_font_size_v1'));
-      if (Number.isInteger(savedSize) && savedSize >= 14 && savedSize <= 22) setFontSize(savedSize);
+      if (Number.isInteger(savedSize) && savedSize >= 8 && savedSize <= 22) setFontSize(savedSize);
     } catch { /* Storage unavailable. */ }
   }, []);
 
   function updateFontSize(nextSize: number) {
-    const clamped = Math.min(22, Math.max(14, nextSize));
+    const clamped = Math.min(22, Math.max(8, nextSize));
     setFontSize(clamped);
     try { localStorage.setItem('zlab_font_size_v1', String(clamped)); } catch { /* Storage unavailable. */ }
   }
+
+  useEffect(() => {
+    if (!reading || (startedAt === null && !result) || typeof window === 'undefined' || !window.matchMedia('(max-width: 900px)').matches) return;
+    const runner = workspace.current?.closest<HTMLElement>('.practice-runner');
+    const vv = window.visualViewport;
+    if (!runner || !vv) return;
+    function syncViewport() {
+      if (!runner || !vv) return;
+      runner.style.setProperty('--mobile-vh', Math.round(vv.height) + 'px');
+      runner.style.setProperty('--mobile-vtop', Math.round(vv.offsetTop) + 'px');
+    }
+    syncViewport();
+    vv.addEventListener('resize', syncViewport);
+    vv.addEventListener('scroll', syncViewport);
+    return () => {
+      vv.removeEventListener('resize', syncViewport);
+      vv.removeEventListener('scroll', syncViewport);
+      runner.style.removeProperty('--mobile-vh');
+      runner.style.removeProperty('--mobile-vtop');
+    };
+  }, [reading, result, startedAt]);
 
   useEffect(() => {
     if (!reading || (startedAt === null && !result) || typeof window === 'undefined' || !window.matchMedia('(max-width: 900px)').matches) return;
@@ -596,7 +617,7 @@ export function PracticeRunner({ quiz, questions, initialResult, draftOwner, lat
             '--practice-split': split + '%',
             '--mobile-split': mobileSplit + '%',
             '--practice-reading-size': fontSize + 'px',
-            '--practice-question-size': Math.max(13, fontSize - 1) + 'px',
+            '--practice-question-size': Math.max(8, fontSize - 1) + 'px',
           } as CSSProperties : undefined}>
           {reading && <>
             <ReadingPassage key={quiz.id} quizId={quiz.id} passage={quiz.passage_md} activeEvidence={activeEvidence}
