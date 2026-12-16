@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { ArrowLeft, ArrowRight, BookOpen, ChevronLeft, ChevronRight, ClipboardList, Clock3, Crosshair, Headphones, MoveHorizontal, PencilLine, RotateCcw, Search, Send, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, BookOpen, ChevronLeft, ChevronRight, ClipboardList, Clock3, Crosshair, Flag, Headphones, MoveHorizontal, PencilLine, RotateCcw, Search, Send, X } from 'lucide-react';
 import { Fragment, useCallback, useEffect, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from 'react';
 import { Modal } from '@/components/portal/Modal';
 import { countWords, isBlankQuestion, readWritingRubric, writingCriteria } from '@/lib/practice/grading';
@@ -137,15 +137,20 @@ function correctAnswer(question: PracticeReviewQuestion) {
   return question.accepted_answers?.length ? question.accepted_answers.join(' / ') : answerLabel(question, question.correct_option);
 }
 
-function LinearReview({ explanation, fallback }: { explanation?: LinearExplanationData | null; fallback: string | null }) {
+function LinearReview({ explanation, fallback, defaultOpen }: {
+  explanation?: LinearExplanationData | null; fallback: string | null; defaultOpen?: boolean;
+}) {
   if (!explanation && !fallback) return null;
-  return <details className="practice-linear">
-    <summary>{explanation ? 'Giải thích từng bước' : 'Giải thích'}</summary>
+  return <details className="practice-linear" open={defaultOpen}>
+    <summary>{explanation ? 'Giải thích chi tiết theo Linear' : 'Giải thích'}</summary>
     {fallback && <p>{fallback}</p>}
     {explanation && <>
       <ol className="practice-linear-steps">
         {explanation.steps.map((step, index) => <li key={index}>
-          <span className="practice-step-label">Step {String(index + 1).padStart(2, '0')}</span>
+          <div className="practice-step-head">
+            <span className="practice-step-label">Step {String(index + 1).padStart(2, '0')}</span>
+            <span className="practice-step-counter">{index + 1}/{explanation.steps.length}</span>
+          </div>
           <h4>{step.title.replace(/^Step\s+\d+\s*[:.–-]\s*/i, '')}</h4>
           <p>{step.body}</p>
           {step.highlight_quote && <blockquote>{step.highlight_quote}</blockquote>}
@@ -169,6 +174,7 @@ function Vocabulary({ items }: { items: PracticeVocabularyItem[] }) {
   const visible = items.filter((item) => fold([item.word, item.pos, item.ipa, item.meaning_vi, item.example].join(' '))
     .includes(fold(search.trim())));
   return <div className="practice-vocabulary">
+    {items.length > 0 && <p className="practice-vocab-count">Bạn có <strong>{items.length} từ cần học</strong> cho bài đọc này</p>}
     <label className="practice-search"><Search size={18} aria-hidden="true" />
       <input className="practice-input" type="search" aria-label="Tìm từ vựng" placeholder="Tìm từ hoặc nghĩa…" value={search}
         onChange={(event) => setSearch(event.target.value)} />
@@ -235,6 +241,7 @@ export function PracticeRunner({ quiz, questions, initialResult, draftOwner, lat
   const [sheetOpen, setSheetOpen] = useState(false);
   const [reviewTab, setReviewTab] = useState<'explanation' | 'vocabulary'>('explanation');
   const [activeEvidence, setActiveEvidence] = useState<ReadingEvidence | null>(null);
+  const [flagged, setFlagged] = useState<string[]>([]);
   const [split, setSplit] = useState(52);
   const edgeHandle = useRef<HTMLButtonElement>(null);
   const drawerClose = useRef<HTMLButtonElement>(null);
@@ -263,6 +270,10 @@ export function PracticeRunner({ quiz, questions, initialResult, draftOwner, lat
 
   function updateAnswer(id: string, value: string) {
     setAnswers((previous) => ({ ...previous, [id]: value }));
+  }
+
+  function toggleFlag(id: string) {
+    setFlagged((previous) => previous.includes(id) ? previous.filter((item) => item !== id) : [...previous, id]);
   }
 
   const submit = useCallback(async () => {
@@ -459,7 +470,8 @@ export function PracticeRunner({ quiz, questions, initialResult, draftOwner, lat
         <div ref={workspace} className={reading ? 'practice-workspace practice-reading-grid' : 'practice-workspace'}
           style={reading ? { '--practice-split': split + '%' } as CSSProperties : undefined}>
           {reading && <>
-            <ReadingPassage key={quiz.id} quizId={quiz.id} passage={quiz.passage_md} activeEvidence={activeEvidence} />
+            <ReadingPassage key={quiz.id} quizId={quiz.id} passage={quiz.passage_md} activeEvidence={activeEvidence}
+              onClearEvidence={() => setActiveEvidence(null)} />
             <div className="practice-resizer" role="separator" aria-label="Đổi chiều rộng bài đọc" aria-orientation="vertical"
               aria-controls="practice-reading" aria-valuemin={35} aria-valuemax={65} aria-valuenow={Math.round(split)} tabIndex={0}
               onPointerDown={(event) => { if (event.button === 0) event.currentTarget.setPointerCapture(event.pointerId); }}
@@ -528,7 +540,12 @@ export function PracticeRunner({ quiz, questions, initialResult, draftOwner, lat
                   {beginsSection && <div className="practice-section-label"><h3>{question.section_label}</h3>{instructions && <p>{instructions}</p>}</div>}
                   <article tabIndex={-1} ref={(element) => bindQuestion(question.id, element)} className="practice-question">
                     <div className="practice-question-title"><span className="practice-question-number">{number}</span>
-                      <h3>{question.question_text}</h3>{review && <span className="practice-badge" data-state={status}>{statusLabel}</span>}</div>
+                      <h3>{question.question_text}</h3>
+                      {!review && <button type="button" className="practice-button practice-flag-button" aria-pressed={flagged.includes(question.id)}
+                        aria-label={'Đánh dấu xem lại câu ' + number} title="Đánh dấu xem lại" onClick={() => toggleFlag(question.id)}>
+                        <Flag size={14} aria-hidden="true" />
+                      </button>}
+                      {review && <span className="practice-badge" data-state={status}>{statusLabel}</span>}</div>
                     {review ? <div className="practice-question-review">
                       <div className="practice-answer-comparison">
                         <p><strong>Câu trả lời của bạn</strong> {answerLabel(question, review.answer)}</p>
@@ -536,7 +553,8 @@ export function PracticeRunner({ quiz, questions, initialResult, draftOwner, lat
                       </div>
                       {reading && hasEvidence && <button className="practice-button practice-primary practice-locate" type="button"
                         onClick={() => locateAnswer(review, number)}><Crosshair size={17} aria-hidden="true" /> Định vị đáp án</button>}
-                      <LinearReview explanation={review.explanation_steps} fallback={review.explanation} />
+                      <LinearReview explanation={review.explanation_steps} fallback={review.explanation}
+                        defaultOpen={activeQuestion === question.id || index === 0} />
                     </div> : <fieldset disabled={locked} aria-label={'Câu ' + number}>
                       <QuestionInput question={question} number={number} value={answers[question.id] ?? ''}
                         onChange={(value) => updateAnswer(question.id, value)} />
@@ -556,6 +574,7 @@ export function PracticeRunner({ quiz, questions, initialResult, draftOwner, lat
             {currentQuestions.map((question, index) => {
               const [status, label] = questionStatus(reviews.get(question.id), answers[question.id]);
               return <button type="button" className="practice-button" key={question.id} data-state={status}
+                data-flagged={!result && flagged.includes(question.id) ? 'true' : undefined}
                 aria-label={'Câu ' + question.order_index + ', ' + label.toLowerCase()} aria-current={activeIndex === index ? 'step' : undefined}
                 onClick={() => goToQuestion(question.id)}>{question.order_index}</button>;
             })}
@@ -570,6 +589,11 @@ export function PracticeRunner({ quiz, questions, initialResult, draftOwner, lat
       setSheetOpen(open);
       if (!open) requestAnimationFrame(() => sheetButton.current?.focus());
     }} title="Answer Sheet">
+      <div className="practice-sheet-summary">
+        <div><span>Tổng số câu</span><strong>{currentQuestions.length}</strong></div>
+        <div><span>{result ? 'Số câu đúng' : 'Đã trả lời'}</span><strong>{result ? `${correctCount}/${result.review.length}` : `${answered}/${questions.length}`}</strong></div>
+        {result?.band_score != null && <div><span>Band quy đổi</span><strong>{result.band_score.toFixed(1)}</strong></div>}
+      </div>
       <table className="practice-answer-sheet">
         <thead><tr><th scope="col">Câu</th><th scope="col">Câu trả lời của bạn</th>
           {result && <th scope="col">Đáp án đúng</th>}<th scope="col">Trạng thái</th></tr></thead>

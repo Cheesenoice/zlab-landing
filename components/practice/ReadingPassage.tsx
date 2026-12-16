@@ -1,6 +1,6 @@
 'use client';
 
-import { Eraser, Highlighter, Minus, Plus } from 'lucide-react';
+import { Eraser, Highlighter, Minus, Plus, X } from 'lucide-react';
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { splitReadingParagraphs } from '@/lib/practice/passage';
 
@@ -56,8 +56,8 @@ function locateEvidence(paragraphs: { content: string }[], evidence: ReadingEvid
   if (content) return { index: preferred, start: 0, end: content.length };
 }
 
-export function ReadingPassage({ quizId, passage, activeEvidence }: {
-  quizId: string; passage: string | null; activeEvidence?: ReadingEvidence | null;
+export function ReadingPassage({ quizId, passage, activeEvidence, onClearEvidence }: {
+  quizId: string; passage: string | null; activeEvidence?: ReadingEvidence | null; onClearEvidence?: () => void;
 }) {
   const storageKey = 'zlab_highlights_' + quizId;
   const [fontSize, setFontSize] = useState(17);
@@ -207,7 +207,13 @@ export function ReadingPassage({ quizId, passage, activeEvidence }: {
 
   return <section id="practice-reading" className="practice-pane practice-reading" aria-label="Bài đọc" tabIndex={0}>
     <div className="practice-pane-bar">
-      <h2>Bài đọc</h2>
+      <div className="practice-pane-title">
+        <h2>Bài đọc</h2>
+        {evidence && activeEvidence && <span className="practice-evidence-pill">
+          Đang định vị Câu {activeEvidence.questionOrder}
+          {onClearEvidence && <button type="button" aria-label="Tắt định vị đáp án" onClick={onClearEvidence}><X size={13} aria-hidden="true" /></button>}
+        </span>}
+      </div>
       <div className="practice-controls" role="group" aria-label="Đánh dấu và cỡ chữ">
         <button className="practice-button" type="button" aria-label="Giảm cỡ chữ" disabled={fontSize <= 15}
           onClick={() => setFontSize((size) => size - 1)}>A<Minus size={13} aria-hidden="true" /></button>
@@ -217,9 +223,9 @@ export function ReadingPassage({ quizId, passage, activeEvidence }: {
           onClick={() => { setStored({ key: storageKey, highlights: {} }); dismissSelection(); }}>Xóa tất cả</button>
       </div>
     </div>
-    <div className="practice-passage" ref={passageNode} onMouseUp={captureSelection} onTouchEnd={captureSelection}
+    <div className="practice-passage" ref={passageNode} data-spotlighting={Boolean(evidence)} onMouseUp={captureSelection} onTouchEnd={captureSelection}
       style={{ '--practice-reading-size': fontSize + 'px' } as CSSProperties}>
-      {paragraphs.length ? paragraphs.map(({ label, content }, index) => <p key={index}>
+      {paragraphs.length ? paragraphs.map(({ label, content }, index) => <p key={index} data-has-evidence={evidence?.index === index ? 'true' : undefined}>
         <span className="practice-paragraph-label">[{label}]</span>{' '}
         <span ref={(element) => { if (element) textNodes.current.set(index, element); else textNodes.current.delete(index); }}>
           {renderParagraph(content, index)}
