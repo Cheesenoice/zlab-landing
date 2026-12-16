@@ -1,18 +1,24 @@
 'use client';
 
-import { Eraser, Highlighter, Lightbulb, Minus, Plus, X } from 'lucide-react';
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
+import { Eraser, Highlighter, Lightbulb, X } from 'lucide-react';
+import { Fragment, useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
 import { splitReadingParagraphs } from '@/lib/practice/passage';
 
 type Color = 'yellow' | 'blue';
-type BrushTool = Color | 'erase';
 type Highlight = { start: number; end: number; color: Color };
 type Highlights = Record<number, Highlight[]>;
 type SelectionRange = { index: number; start: number; end: number };
-type CapturedSelection = { ranges: SelectionRange[]; rect: DOMRect };
 type WordPoint = { p: number; ws: number; we: number };
-type BrushStroke = { pointerId: number; start: WordPoint; current: WordPoint };
 type WordToken = { start: number; end: number; text: string; isWord: boolean };
+type PointerState = {
+  pointerId: number;
+  startX: number;
+  startY: number;
+  startPoint: WordPoint;
+  currentPoint: WordPoint;
+  mode: 'pending' | 'highlight' | 'scroll';
+};
+type EraserTarget = { p: number; mark: Highlight; rect: DOMRect };
 
 export type ReadingEvidence = { questionOrder: number; quote?: string | null; paragraph?: number | null };
 export type ReadingHint = {
@@ -24,7 +30,23 @@ export type ReadingHint = {
   explanation?: string | null;
 };
 
-function updateHighlights(highlights: Highlight[], start: number, end: number, color?: Color) {
+function mergeAdjacentHighlights(highlights: Highlight[], content: string): Highlight[] {
+  if (highlights.length <= 1) return highlights;
+  const sorted = [...highlights].sort((a, b) => a.start - b.start);
+  const merged: Highlight[] = [sorted[0]];
+  for (let i = 1; i < sorted.length; i++) {
+    const prev = merged[merged.length - 1];
+    const curr = sorted[i];
+    if (prev.color === curr.color && (curr.start <= prev.end || /^\s*$/.test(content.slice(prev.end, curr.start)))) {
+      merged[merged.length - 1] = { start: prev.start, end: Math.max(prev.end, curr.end), color: prev.color };
+    } else {
+      merged.push(curr);
+    }
+  }
+  return merged;
+}
+
+function updateHighlights(highlights: Highlight[], start: number, end: number, color: Color | undefined, content: string): Highlight[] {
   const remaining = highlights.flatMap((highlight) => {
     if (highlight.end <= start || end <= highlight.start) return [highlight];
     return [
@@ -33,7 +55,7 @@ function updateHighlights(highlights: Highlight[], start: number, end: number, c
     ];
   });
   if (color) remaining.push({ start, end, color });
-  return remaining.sort((first, second) => first.start - second.start);
+  return mergeAdjacentHighlights(remaining, content);
 }
 
 // Keep source offsets even when whitespace collapses or an apostrophe changes.
@@ -84,12 +106,7 @@ function snapToWords(tokens: WordToken[], rawStart: number, rawEnd: number): { s
   return { start: overlapping[0].start, end: overlapping[overlapping.length - 1].end };
 }
 
-function orderedBounds(a: WordPoint, b: WordPoint): [WordPoint, WordPoint] {
-  if (a.p < b.p || (a.p === b.p && a.ws <= b.ws)) return [a, b];
-  return [b, a];
-}
-
-function readWordElement(target: EventTarget | null): WordPoint | null {
+function readWordElement(target: EventTarget | null): { point: WordPoint; element: HTMLElement } | null {
   if (!(target instanceof Element)) return null;
   const el = target.closest<HTMLElement>('[data-p][data-ws][data-we]');
   if (!el) return null;
@@ -97,7 +114,7 @@ function readWordElement(target: EventTarget | null): WordPoint | null {
   const ws = Number(el.dataset.ws);
   const we = Number(el.dataset.we);
   if (!Number.isInteger(p) || !Number.isInteger(ws) || !Number.isInteger(we)) return null;
-  return { p, ws, we };
+  return { point: { p, ws, we }, element: el };
 }
 
 export function ReadingPassage({
@@ -113,20 +130,19 @@ export function ReadingPassage({
   reviewMode?: boolean;
 }) {
   const storageKey = 'zlab_highlights_' + quizId;
-  const [fontSize, setFontSize] = useState(17);
   const [stored, setStored] = useState<{ key: string; highlights: Highlights }>();
-  const [selection, setSelection] = useState<CapturedSelection | null>(null);
-  const [brushMode, setBrushMode] = useState(false);
-  const [brushTool, setBrushTool] = useState<BrushTool>('yellow');
-  const [stroke, setStroke] = useState<BrushStroke | null>(null);
+  const [brushColor, setBrushColor] = useState<Color>('yellow');
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const [stroke, setStroke] = useState<{ start: WordPoint; current: WordPoint } | null>(null);
+  const [eraser, setEraser] = useState<EraserTarget | null>(null);
   const [openHint, setOpenHint] = useState<{ hint: ReadingHint; rect: DOMRect } | null>(null);
 
-  const captured = useRef<CapturedSelection | null>(null);
+  const pointerRef = useRef<PointerState | null>(null);
   const passageNode = useRef<HTMLDivElement>(null);
-  const toolbar = useRef<HTMLDivElement>(null);
+  const railNode = useRef<HTMLDivElement>(null);
+  const eraserNode = useRef<HTMLDivElement>(null);
   const hintPopover = useRef<HTMLDivElement>(null);
   const evidenceMark = useRef<HTMLElement>(null);
-  const textNodes = useRef(new Map<number, HTMLSpanElement>());
 
   const paragraphs = useMemo(() => splitReadingParagraphs(passage).map((paragraph, index) => {
     const match = paragraph.match(/^\[([A-Z]+)\]\s*/i);
@@ -158,7 +174,7 @@ export function ReadingPassage({
             if (!item || !Number.isInteger(item.start) || !Number.isInteger(item.end) ||
               item.start < 0 || item.end <= item.start || item.end > content.length ||
               (item.color !== 'yellow' && item.color !== 'blue')) return valid;
-            return updateHighlights(valid, item.start, item.end, item.color);
+            return updateHighlights(valid, item.start, item.end, item.color, content);
           }, []);
         }
       });
@@ -175,159 +191,172 @@ export function ReadingPassage({
     if (!hintMode) setOpenHint(null);
   }, [hintMode]);
 
-  const dismissSelection = useCallback(() => {
-    captured.current = null;
-    setSelection(null);
-  }, []);
-
-  const captureSelection = useCallback(() => {
-    if (brushMode) return;
-    const selected = window.getSelection();
-    const passageEl = passageNode.current;
-    if (!selected || selected.isCollapsed || !selected.rangeCount || !passageEl ||
-      !passageEl.contains(selected.anchorNode) || !passageEl.contains(selected.focusNode)) return;
-    const range = selected.getRangeAt(0);
-    const ranges: SelectionRange[] = [];
-    for (const [index, element] of textNodes.current) {
-      if (!range.intersectsNode(element)) continue;
-      const prefix = document.createRange();
-      prefix.selectNodeContents(element);
-      const length = prefix.toString().length;
-      const offset = (node: Node, position: number, fallback: number) => {
-        if (!element.contains(node)) return fallback;
-        prefix.setEnd(node, position);
-        return prefix.toString().length;
-      };
-      const rawStart = offset(range.startContainer, range.startOffset, 0);
-      const rawEnd = offset(range.endContainer, range.endOffset, length);
-      if (rawEnd > rawStart) {
-        const snapped = snapToWords(paragraphs[index]?.tokens ?? [], rawStart, rawEnd);
-        if (snapped.end > snapped.start) ranges.push({ index, start: snapped.start, end: snapped.end });
-      }
-    }
-    const rect = Array.from(range.getClientRects()).find((area) =>
-      area.width > 0 && area.top >= 56 && area.top < window.innerHeight - 54) ?? range.getBoundingClientRect();
-    if (!ranges.length || !rect.width) return;
-    captured.current = { ranges, rect };
-    setSelection(captured.current);
-  }, [brushMode, paragraphs]);
-
   useEffect(() => {
-    function pointerDown(event: globalThis.PointerEvent) {
-      if (event.target instanceof Node) {
-        if (!toolbar.current?.contains(event.target)) dismissSelection();
-        if (hintPopover.current && !hintPopover.current.contains(event.target) &&
-          !(event.target instanceof Element && event.target.closest('.practice-hint-badge'))) {
-          setOpenHint(null);
-        }
+    function onPointerDownOutside(event: globalThis.PointerEvent) {
+      if (!(event.target instanceof Node)) return;
+      if (pickerOpen && railNode.current && !railNode.current.contains(event.target)) setPickerOpen(false);
+      if (eraser && eraserNode.current && !eraserNode.current.contains(event.target)) setEraser(null);
+      if (hintPopover.current && !hintPopover.current.contains(event.target) &&
+        !(event.target instanceof Element && event.target.closest('.practice-hint-badge'))) {
+        setOpenHint(null);
       }
     }
-    function trackScroll() {
+    function onScrollOrResize() {
       setOpenHint(null);
-      if (!captured.current) return;
-      if (window.getSelection()?.isCollapsed) dismissSelection();
-      else captureSelection();
+      setEraser(null);
     }
-    function keyDown(event: KeyboardEvent) {
-      if (event.key === 'Escape') setOpenHint(null);
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key === 'Escape') {
+        setOpenHint(null);
+        setEraser(null);
+        setPickerOpen(false);
+      }
     }
-    document.addEventListener('selectionchange', captureSelection);
-    document.addEventListener('pointerdown', pointerDown, true);
-    document.addEventListener('keydown', keyDown);
-    window.addEventListener('scroll', trackScroll, true);
-    window.addEventListener('resize', trackScroll);
+    document.addEventListener('pointerdown', onPointerDownOutside, true);
+    document.addEventListener('keydown', onKeyDown);
+    window.addEventListener('scroll', onScrollOrResize, true);
+    window.addEventListener('resize', onScrollOrResize);
     return () => {
-      document.removeEventListener('selectionchange', captureSelection);
-      document.removeEventListener('pointerdown', pointerDown, true);
-      document.removeEventListener('keydown', keyDown);
-      window.removeEventListener('scroll', trackScroll, true);
-      window.removeEventListener('resize', trackScroll);
+      document.removeEventListener('pointerdown', onPointerDownOutside, true);
+      document.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('scroll', onScrollOrResize, true);
+      window.removeEventListener('resize', onScrollOrResize);
     };
-  }, [captureSelection, dismissSelection]);
+  }, [eraser, pickerOpen]);
 
   useEffect(() => {
     if (evidence) evidenceMark.current?.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'nearest' });
   }, [evidence]);
 
-  function applySelection(color?: Color) {
-    const selected = captured.current;
-    if (!selected) return;
-    const next = { ...highlights };
-    for (const { index, start, end } of selected.ranges) {
-      next[index] = updateHighlights(next[index] ?? [], start, end, color);
+  function handlePointerDown(event: ReactPointerEvent<HTMLDivElement>) {
+    if (event.pointerType === 'mouse' && event.button !== 0) return;
+    if (event.target instanceof Element && event.target.closest('.practice-hint-badge')) return;
+    const hit = readWordElement(event.target);
+    if (!hit) return;
+    setPickerOpen(false);
+    pointerRef.current = {
+      pointerId: event.pointerId,
+      startX: event.clientX,
+      startY: event.clientY,
+      startPoint: hit.point,
+      currentPoint: hit.point,
+      mode: 'pending',
+    };
+  }
+
+  function handlePointerMove(event: ReactPointerEvent<HTMLDivElement>) {
+    const state = pointerRef.current;
+    if (!state || state.pointerId !== event.pointerId || state.mode === 'scroll') return;
+
+    const dx = event.clientX - state.startX;
+    const dy = event.clientY - state.startY;
+
+    if (state.mode === 'pending') {
+      if (Math.abs(dy) > 10 && Math.abs(dy) >= Math.abs(dx)) {
+        state.mode = 'scroll';
+        setStroke(null);
+        return;
+      }
+      if (Math.abs(dx) >= 8 && Math.abs(dx) > Math.abs(dy)) {
+        state.mode = 'highlight';
+        setEraser(null);
+        try { passageNode.current?.setPointerCapture(event.pointerId); } catch { /* Ignore capture error. */ }
+        setStroke({ start: state.startPoint, current: state.currentPoint });
+      } else {
+        return;
+      }
     }
-    setStored({ key: storageKey, highlights: next });
-    window.getSelection()?.removeAllRanges();
-    dismissSelection();
+
+    // Horizontal-only line tracking: lock Y near startY so finger drift doesn't jump lines.
+    const clampedY = Math.min(state.startY + 18, Math.max(state.startY - 18, event.clientY));
+    const el = document.elementFromPoint(event.clientX, clampedY);
+    const hit = readWordElement(el);
+    if (!hit || hit.point.p !== state.startPoint.p) return;
+    if (hit.point.ws === state.currentPoint.ws) return;
+    state.currentPoint = hit.point;
+    setStroke({ start: state.startPoint, current: hit.point });
   }
 
-  function handleBrushDown(event: ReactPointerEvent<HTMLDivElement>) {
-    if (!brushMode || (event.pointerType === 'mouse' && event.button !== 0)) return;
-    const point = readWordElement(event.target);
-    if (!point) return;
-    event.preventDefault();
-    window.getSelection()?.removeAllRanges();
-    dismissSelection();
-    try { passageNode.current?.setPointerCapture(event.pointerId); } catch { /* Ignore capture error. */ }
-    setStroke({ pointerId: event.pointerId, start: point, current: point });
-  }
-
-  function handleBrushMove(event: ReactPointerEvent<HTMLDivElement>) {
-    if (!brushMode || !stroke || stroke.pointerId !== event.pointerId) return;
-    const el = document.elementFromPoint(event.clientX, event.clientY);
-    const point = readWordElement(el);
-    if (!point) return;
-    if (point.p === stroke.current.p && point.ws === stroke.current.ws) return;
-    setStroke({ ...stroke, current: point });
-  }
-
-  function commitBrush(event: ReactPointerEvent<HTMLDivElement>) {
-    if (!stroke || stroke.pointerId !== event.pointerId) return;
+  function handlePointerUp(event: ReactPointerEvent<HTMLDivElement>) {
+    const state = pointerRef.current;
+    if (!state || state.pointerId !== event.pointerId) return;
+    pointerRef.current = null;
     try {
       if (passageNode.current?.hasPointerCapture(event.pointerId)) {
         passageNode.current.releasePointerCapture(event.pointerId);
       }
     } catch { /* Ignore release error. */ }
-    const [from, to] = orderedBounds(stroke.start, stroke.current);
-    const singleWord = from.p === to.p && from.ws === to.ws;
-    const next = { ...highlights };
-    for (let p = from.p; p <= to.p; p++) {
-      const tokens = paragraphs[p]?.tokens ?? [];
-      if (!tokens.length) continue;
-      const start = p === from.p ? from.ws : 0;
-      const end = p === to.p ? to.we : tokens[tokens.length - 1].end;
-      const snapped = snapToWords(tokens, start, end);
-      const currentMarks = next[p] ?? [];
-      if (brushTool === 'erase') {
-        next[p] = updateHighlights(currentMarks, snapped.start, snapped.end, undefined);
-      } else if (singleWord && currentMarks.some((m) => m.color === brushTool && m.start <= snapped.start && m.end >= snapped.end)) {
-        next[p] = updateHighlights(currentMarks, snapped.start, snapped.end, undefined);
-      } else {
-        next[p] = updateHighlights(currentMarks, snapped.start, snapped.end, brushTool);
-      }
+
+    if (state.mode === 'scroll') {
+      setStroke(null);
+      return;
     }
-    setStored({ key: storageKey, highlights: next });
-    setStroke(null);
+
+    const p = state.startPoint.p;
+    const content = paragraphs[p]?.content ?? '';
+    const tokens = paragraphs[p]?.tokens ?? [];
+    const currentMarks = highlights[p] ?? [];
+
+    if (state.mode === 'highlight') {
+      const from = Math.min(state.startPoint.ws, state.currentPoint.ws);
+      const to = Math.max(state.startPoint.we, state.currentPoint.we);
+      const snapped = snapToWords(tokens, from, to);
+      setStored({
+        key: storageKey,
+        highlights: { ...highlights, [p]: updateHighlights(currentMarks, snapped.start, snapped.end, brushColor, content) },
+      });
+      setStroke(null);
+      return;
+    }
+
+    // Clean single tap (< 8px): if word is already highlighted -> open Eraser icon; else highlight word.
+    const tapped = state.startPoint;
+    const existingMark = currentMarks.find((m) => m.start <= tapped.ws && m.end >= tapped.we);
+    if (existingMark) {
+      const targetEl = document.elementFromPoint(event.clientX, event.clientY);
+      const rect = (targetEl instanceof Element ? targetEl.closest('mark') ?? targetEl : null)?.getBoundingClientRect()
+        ?? new DOMRect(event.clientX - 18, event.clientY - 18, 36, 24);
+      setEraser({ p, mark: existingMark, rect });
+      return;
+    }
+
+    setEraser(null);
+    setStored({
+      key: storageKey,
+      highlights: { ...highlights, [p]: updateHighlights(currentMarks, tapped.ws, tapped.we, brushColor, content) },
+    });
   }
 
-  function toggleBrushMode() {
-    setBrushMode((prev) => {
-      const next = !prev;
-      if (next) {
-        window.getSelection()?.removeAllRanges();
-        dismissSelection();
-      } else {
-        setStroke(null);
+  function handlePointerCancel(event: ReactPointerEvent<HTMLDivElement>) {
+    const state = pointerRef.current;
+    if (!state || state.pointerId !== event.pointerId) return;
+    pointerRef.current = null;
+    setStroke(null);
+    try {
+      if (passageNode.current?.hasPointerCapture(event.pointerId)) {
+        passageNode.current.releasePointerCapture(event.pointerId);
       }
-      return next;
+    } catch { /* Ignore release error. */ }
+  }
+
+  function removeEraserHighlight() {
+    if (!eraser) return;
+    const { p, mark } = eraser;
+    const content = paragraphs[p]?.content ?? '';
+    const currentMarks = highlights[p] ?? [];
+    setStored({
+      key: storageKey,
+      highlights: { ...highlights, [p]: updateHighlights(currentMarks, mark.start, mark.end, undefined, content) },
     });
+    setEraser(null);
   }
 
   function renderParagraph(tokens: WordToken[], index: number) {
     const marks = highlights[index] ?? [];
     const spotlight = evidence && evidence.index === index ? evidence : null;
     const paragraphHints = locatedHints.filter((item) => item.range.index === index);
-    const previewBounds = stroke ? orderedBounds(stroke.start, stroke.current) : null;
+    const previewFrom = stroke && stroke.start.p === index ? Math.min(stroke.start.ws, stroke.current.ws) : -1;
+    const previewTo = stroke && stroke.start.p === index ? Math.max(stroke.start.we, stroke.current.we) : -1;
     let attachedEvidenceRef = false;
 
     const hintEndTokens = new Map<number, ReadingHint[]>();
@@ -340,63 +369,35 @@ export function ReadingPassage({
       }
     }
 
-    return tokens.map((token) => {
-      if (!token.isWord) return <Fragment key={token.start}>{token.text}</Fragment>;
-
-      const mark = marks.find((m) => m.start <= token.start && m.end >= token.end);
+    function renderToken(token: WordToken): ReactNode {
+      if (!token.isWord) return token.text;
       const inSpotlight = Boolean(spotlight && token.end > spotlight.start && token.start < spotlight.end);
       const inHint = paragraphHints.some(({ range }) => token.end > range.start && token.start < range.end);
-      const inPreview = Boolean(
-        previewBounds && index >= previewBounds[0].p && index <= previewBounds[1].p &&
-        (index > previewBounds[0].p || token.end > previewBounds[0].ws) &&
-        (index < previewBounds[1].p || token.start < previewBounds[1].we),
-      );
+      const inPreview = previewFrom >= 0 && token.end > previewFrom && token.start < previewTo;
       const isFirstEvidenceToken = inSpotlight && !attachedEvidenceRef;
       if (isFirstEvidenceToken) attachedEvidenceRef = true;
-
       const badgeHints = hintEndTokens.get(token.start);
-      const commonProps = {
-        className: 'practice-word' + (isFirstEvidenceToken ? ' practice-evidence-mark' : ''),
-        'data-p': index,
-        'data-ws': token.start,
-        'data-we': token.end,
-        'data-hint': inHint ? 'true' : undefined,
-        'data-evidence': inSpotlight ? 'true' : undefined,
-        'data-preview': inPreview ? brushTool : undefined,
-        'data-evidence-label': isFirstEvidenceToken ? 'Câu ' + activeEvidence?.questionOrder : undefined,
-      };
 
-      const wordNode = mark ? (
-        <mark
-          {...commonProps}
-          data-color={mark.color}
+      const wordSpan = (
+        <span
+          className={'practice-word' + (isFirstEvidenceToken ? ' practice-evidence-mark' : '')}
           ref={isFirstEvidenceToken ? evidenceMark : undefined}
-          tabIndex={brushMode ? undefined : 0}
-          role={brushMode ? undefined : 'button'}
-          aria-label={brushMode ? undefined : 'Xóa đánh dấu: ' + token.text}
-          onClick={() => {
-            if (brushMode || window.getSelection()?.isCollapsed === false) return;
-            setStored({ key: storageKey, highlights: { ...highlights, [index]: updateHighlights(marks, token.start, token.end, undefined) } });
-          }}
-          onKeyDown={(event) => {
-            if (brushMode || (event.key !== 'Enter' && event.key !== ' ')) return;
-            event.preventDefault();
-            setStored({ key: storageKey, highlights: { ...highlights, [index]: updateHighlights(marks, token.start, token.end, undefined) } });
-          }}
+          data-p={index}
+          data-ws={token.start}
+          data-we={token.end}
+          data-hint={inHint ? 'true' : undefined}
+          data-evidence={inSpotlight ? 'true' : undefined}
+          data-preview={inPreview ? brushColor : undefined}
+          data-evidence-label={isFirstEvidenceToken ? 'Câu ' + activeEvidence?.questionOrder : undefined}
         >
-          {token.text}
-        </mark>
-      ) : (
-        <span {...commonProps} ref={isFirstEvidenceToken ? evidenceMark : undefined}>
           {token.text}
         </span>
       );
 
-      if (!badgeHints?.length) return <Fragment key={token.start}>{wordNode}</Fragment>;
-
+      if (!badgeHints?.length) return wordSpan;
       return (
-        <Fragment key={token.start}>
-          {wordNode}
+        <>
+          {wordSpan}
           {badgeHints.map((hint) => (
             <button
               key={hint.questionId}
@@ -413,110 +414,157 @@ export function ReadingPassage({
               {hint.questionOrder}
             </button>
           ))}
-        </Fragment>
+        </>
       );
-    });
+    }
+
+    // Group consecutive tokens inside the same Highlight interval into one continuous <mark>.
+    const nodes: ReactNode[] = [];
+    let i = 0;
+    while (i < tokens.length) {
+      const token = tokens[i];
+      const mark = marks.find((m) => token.end > m.start && token.start < m.end);
+      if (!mark) {
+        nodes.push(<Fragment key={token.start}>{renderToken(token)}</Fragment>);
+        i++;
+        continue;
+      }
+      const group: WordToken[] = [];
+      while (i < tokens.length && tokens[i].end > mark.start && tokens[i].start < mark.end) {
+        group.push(tokens[i]);
+        i++;
+      }
+      nodes.push(
+        <mark key={'hl-' + mark.start} className="practice-hl-group" data-color={mark.color}>
+          {group.map((item) => <Fragment key={item.start}>{renderToken(item)}</Fragment>)}
+        </mark>,
+      );
+    }
+    return nodes;
   }
 
   return <section id="practice-reading" className="practice-pane practice-reading" aria-label="Bài đọc" tabIndex={0}>
-    <div className="practice-pane-bar">
-      <div className="practice-pane-title">
-        <h2>Bài đọc</h2>
-        {evidence && activeEvidence && <span className="practice-evidence-pill">
-          Đang định vị Câu {activeEvidence.questionOrder}
-          {onClearEvidence && <button type="button" aria-label="Tắt định vị đáp án" onClick={onClearEvidence}><X size={13} aria-hidden="true" /></button>}
-        </span>}
+    <div className="practice-reading-rail" ref={railNode} role="group" aria-label="Công cụ bài đọc">
+      {hints && hints.length > 0 && onToggleHintMode && (
+        <button
+          className="practice-rail-button practice-hint-toggle"
+          type="button"
+          aria-pressed={Boolean(hintMode)}
+          aria-label={hintMode ? 'Tắt gợi ý' : 'Bật gợi ý'}
+          title={hintMode ? 'Tắt gợi ý' : 'Bật gợi ý'}
+          onClick={onToggleHintMode}
+        >
+          <Lightbulb size={18} aria-hidden="true" />
+        </button>
+      )}
+      <div className="practice-rail-picker">
+        <button
+          className="practice-rail-button practice-highlighter-btn"
+          type="button"
+          data-color={brushColor}
+          aria-expanded={pickerOpen}
+          aria-label="Chọn màu highlight"
+          title="Chọn màu highlight"
+          onClick={() => setPickerOpen((open) => !open)}
+        >
+          <Highlighter size={18} aria-hidden="true" />
+        </button>
+        {pickerOpen && (
+          <div className="practice-color-swatches" role="group" aria-label="Bảng màu highlight">
+            <button
+              type="button"
+              className="practice-color-swatch"
+              data-color="yellow"
+              aria-pressed={brushColor === 'yellow'}
+              aria-label="Màu vàng"
+              onClick={() => { setBrushColor('yellow'); setPickerOpen(false); }}
+            />
+            <button
+              type="button"
+              className="practice-color-swatch"
+              data-color="blue"
+              aria-pressed={brushColor === 'blue'}
+              aria-label="Màu xanh"
+              onClick={() => { setBrushColor('blue'); setPickerOpen(false); }}
+            />
+          </div>
+        )}
       </div>
-      <div className="practice-controls" role="group" aria-label="Đánh dấu, gợi ý và cỡ chữ">
-        {hints && hints.length > 0 && onToggleHintMode && (
-          <button
-            className="practice-button practice-hint-toggle"
-            type="button"
-            aria-pressed={Boolean(hintMode)}
-            aria-label={hintMode ? 'Tắt gợi ý (Hint)' : 'Bật gợi ý (Hint)'}
-            title={hintMode ? 'Tắt gợi ý (Hint)' : 'Bật gợi ý (Hint)'}
-            onClick={onToggleHintMode}
-          >
-            <Lightbulb size={16} aria-hidden="true" />
-            <span>Hint</span>
+    </div>
+
+    {evidence && activeEvidence && (
+      <div className="practice-evidence-banner">
+        <span>Đang định vị Câu {activeEvidence.questionOrder}</span>
+        {onClearEvidence && (
+          <button type="button" aria-label="Tắt định vị đáp án" onClick={onClearEvidence}>
+            <X size={13} aria-hidden="true" />
           </button>
         )}
-        <button
-          className="practice-button practice-brush-toggle"
-          type="button"
-          aria-pressed={brushMode}
-          aria-label={brushMode ? 'Tắt bút tô 1 chạm' : 'Bật bút tô 1 chạm'}
-          title="Chạm và kéo để tô theo từ"
-          onClick={toggleBrushMode}
-        >
-          <Highlighter size={15} aria-hidden="true" />
-          <span>Bút tô</span>
-        </button>
-        {brushMode && <div className="practice-brush-bar" role="group" aria-label="Chọn màu bút tô">
-          <button type="button" className="practice-button" data-color="yellow" aria-pressed={brushTool === 'yellow'}
-            onClick={() => setBrushTool('yellow')}>Vàng</button>
-          <button type="button" className="practice-button" data-color="blue" aria-pressed={brushTool === 'blue'}
-            onClick={() => setBrushTool('blue')}>Xanh</button>
-          <button type="button" className="practice-button" aria-pressed={brushTool === 'erase'}
-            onClick={() => setBrushTool('erase')}><Eraser size={14} aria-hidden="true" /> Xóa</button>
-        </div>}
-        <button className="practice-button" type="button" aria-label="Giảm cỡ chữ" disabled={fontSize <= 15}
-          onClick={() => setFontSize((size) => size - 1)}>A<Minus size={13} aria-hidden="true" /></button>
-        <button className="practice-button" type="button" aria-label="Tăng cỡ chữ" disabled={fontSize >= 21}
-          onClick={() => setFontSize((size) => size + 1)}>A<Plus size={13} aria-hidden="true" /></button>
-        <button className="practice-button" type="button" disabled={!Object.values(highlights).some((marks) => marks.length)}
-          onClick={() => { setStored({ key: storageKey, highlights: {} }); dismissSelection(); }}>Xóa tất cả</button>
+      </div>
+    )}
+
+    <div className="practice-reading-scroll">
+      <div
+        className="practice-passage"
+        ref={passageNode}
+        data-spotlighting={Boolean(evidence)}
+        onPointerDown={handlePointerDown}
+        onPointerMove={handlePointerMove}
+        onPointerUp={handlePointerUp}
+        onPointerCancel={handlePointerCancel}
+        onContextMenu={(event) => event.preventDefault()}
+        style={{ '--practice-reading-size': '17px' } as CSSProperties}
+      >
+        {paragraphs.length ? paragraphs.map(({ label, tokens }, index) => (
+          <p key={index} data-has-evidence={evidence?.index === index ? 'true' : undefined}>
+            <span className="practice-paragraph-label">[{label}]</span>{' '}
+            <span>{renderParagraph(tokens, index)}</span>
+          </p>
+        )) : <p>Đề này chưa có bài đọc.</p>}
       </div>
     </div>
-    <div
-      className="practice-passage"
-      ref={passageNode}
-      data-spotlighting={Boolean(evidence)}
-      data-brush={brushMode ? 'true' : undefined}
-      onMouseUp={captureSelection}
-      onTouchEnd={captureSelection}
-      onPointerDown={handleBrushDown}
-      onPointerMove={handleBrushMove}
-      onPointerUp={commitBrush}
-      onPointerCancel={commitBrush}
-      onContextMenu={(event) => { if (brushMode) event.preventDefault(); }}
-      style={{ '--practice-reading-size': fontSize + 'px' } as CSSProperties}
-    >
-      {paragraphs.length ? paragraphs.map(({ label, tokens }, index) => (
-        <p key={index} data-has-evidence={evidence?.index === index ? 'true' : undefined}>
-          <span className="practice-paragraph-label">[{label}]</span>{' '}
-          <span ref={(element) => { if (element) textNodes.current.set(index, element); else textNodes.current.delete(index); }}>
-            {renderParagraph(tokens, index)}
-          </span>
+
+    {eraser && (
+      <div
+        ref={eraserNode}
+        className="practice-eraser-popover"
+        style={{
+          left: 'clamp(28px, ' + (eraser.rect.left + eraser.rect.width / 2) + 'px, calc(100vw - 28px))',
+          top: Math.max(66, eraser.rect.top - 8),
+        }}
+      >
+        <button
+          type="button"
+          className="practice-eraser-btn"
+          aria-label="Xóa highlight"
+          title="Xóa highlight"
+          onClick={removeEraserHighlight}
+        >
+          <Eraser size={17} aria-hidden="true" />
+        </button>
+      </div>
+    )}
+
+    {openHint && (
+      <div
+        ref={hintPopover}
+        className="practice-hint-popover"
+        role="dialog"
+        aria-label={'Gợi ý câu ' + openHint.hint.questionOrder}
+        style={{
+          left: 'clamp(16px, ' + Math.max(16, openHint.rect.left - 120) + 'px, calc(100vw - 316px))',
+          top: Math.min(window.innerHeight - 190, Math.max(68, openHint.rect.bottom + 8)),
+        }}
+      >
+        <header>
+          <strong>Gợi ý Câu {openHint.hint.questionOrder}</strong>
+          <button type="button" aria-label="Đóng gợi ý" onClick={() => setOpenHint(null)}><X size={15} aria-hidden="true" /></button>
+        </header>
+        <p>
+          {(reviewMode ? (openHint.hint.explanation || openHint.hint.hintText) : openHint.hint.hintText)
+            || `Đọc kỹ đoạn được đánh dấu để tìm thông tin cho câu ${openHint.hint.questionOrder}.`}
         </p>
-      )) : <p>Đề này chưa có bài đọc.</p>}
-    </div>
-    {selection && !brushMode && <div className="practice-selection-toolbar" ref={toolbar} role="group" aria-label="Đánh dấu phần đã chọn"
-      style={{ left: 'clamp(119px, ' + (selection.rect.left + selection.rect.width / 2) + 'px, calc(100% - 119px))', top: Math.max(110, selection.rect.top) }}
-      onPointerDown={(event) => { if (event.pointerType === 'mouse') event.preventDefault(); }}
-      onKeyDown={(event) => { if (event.key === 'Escape') { window.getSelection()?.removeAllRanges(); dismissSelection(); } }}>
-      <button className="practice-button" type="button" data-color="yellow" onClick={() => applySelection('yellow')}><Highlighter size={15} aria-hidden="true" /> Vàng</button>
-      <button className="practice-button" type="button" data-color="blue" onClick={() => applySelection('blue')}><Highlighter size={15} aria-hidden="true" /> Xanh</button>
-      <button className="practice-button" type="button" onClick={() => applySelection()}><Eraser size={15} aria-hidden="true" /> Xóa</button>
-    </div>}
-    {openHint && <div
-      ref={hintPopover}
-      className="practice-hint-popover"
-      role="dialog"
-      aria-label={'Gợi ý câu ' + openHint.hint.questionOrder}
-      style={{
-        left: 'clamp(16px, ' + Math.max(16, openHint.rect.left - 120) + 'px, calc(100vw - 316px))',
-        top: Math.min(window.innerHeight - 190, Math.max(68, openHint.rect.bottom + 8)),
-      }}
-    >
-      <header>
-        <strong>Gợi ý Câu {openHint.hint.questionOrder}</strong>
-        <button type="button" aria-label="Đóng gợi ý" onClick={() => setOpenHint(null)}><X size={15} aria-hidden="true" /></button>
-      </header>
-      <p>
-        {(reviewMode ? (openHint.hint.explanation || openHint.hint.hintText) : openHint.hint.hintText)
-          || `Đọc kỹ đoạn được đánh dấu để tìm thông tin cho câu ${openHint.hint.questionOrder}.`}
-      </p>
-    </div>}
+      </div>
+    )}
   </section>;
 }

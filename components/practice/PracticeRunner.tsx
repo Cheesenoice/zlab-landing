@@ -271,8 +271,7 @@ export function PracticeRunner({ quiz, questions, initialResult, draftOwner, lat
   const drawerClose = useRef<HTMLButtonElement>(null);
   const sheetButton = useRef<HTMLButtonElement>(null);
   const workspace = useRef<HTMLDivElement>(null);
-  const gesture = useRef<{ pointer: number; x: number; y: number } | null>(null);
-  const dockDrag = useRef<{ pointer: number; startX: number; startY: number; dragging: boolean; timer: number | null } | null>(null);
+  const dockDrag = useRef<{ pointer: number; startX: number; startY: number; dragging: boolean } | null>(null);
   const suppressDockClick = useRef(false);
   const [activeQuestion, setActiveQuestion] = useState<string>();
   const questionNodes = useRef(new Map<string, HTMLElement>());
@@ -414,34 +413,16 @@ export function PracticeRunner({ quiz, questions, initialResult, draftOwner, lat
 
   function beginDockDrag(event: PointerEvent<HTMLButtonElement>) {
     if (!event.isPrimary || (event.pointerType === 'mouse' && event.button !== 0)) return;
-    const target = event.currentTarget;
-    const pointer = event.pointerId;
-    const startX = event.clientX;
-    const startY = event.clientY;
-    const timer = window.setTimeout(() => {
-      const current = dockDrag.current;
-      if (!current || current.pointer !== pointer) return;
-      current.dragging = true;
-      try { target.setPointerCapture(pointer); } catch { /* Ignore capture error. */ }
-      try { navigator.vibrate?.(12); } catch { /* Vibrate unsupported. */ }
-      setDragPos({
-        x: Math.min(window.innerWidth - 64, Math.max(64, startX)),
-        y: Math.min(window.innerHeight - 28, Math.max(82, startY)),
-        previewDock: nearestDockEdge(startX, startY),
-      });
-    }, 200);
-    dockDrag.current = { pointer, startX, startY, dragging: false, timer };
+    dockDrag.current = { pointer: event.pointerId, startX: event.clientX, startY: event.clientY, dragging: false };
   }
 
   function moveDockDrag(event: PointerEvent<HTMLButtonElement>) {
     const current = dockDrag.current;
     if (!current || current.pointer !== event.pointerId) return;
     if (!current.dragging) {
-      if (Math.hypot(event.clientX - current.startX, event.clientY - current.startY) > 10) {
-        if (current.timer !== null) window.clearTimeout(current.timer);
-        dockDrag.current = null;
-      }
-      return;
+      if (Math.hypot(event.clientX - current.startX, event.clientY - current.startY) < 8) return;
+      current.dragging = true;
+      try { event.currentTarget.setPointerCapture(event.pointerId); } catch { /* Ignore capture error. */ }
     }
     event.preventDefault();
     const x = Math.min(window.innerWidth - 64, Math.max(64, event.clientX));
@@ -452,7 +433,6 @@ export function PracticeRunner({ quiz, questions, initialResult, draftOwner, lat
   function endDockDrag(event: PointerEvent<HTMLButtonElement>) {
     const current = dockDrag.current;
     if (!current || current.pointer !== event.pointerId) return;
-    if (current.timer !== null) window.clearTimeout(current.timer);
     dockDrag.current = null;
     if (!current.dragging) return;
     try {
@@ -474,27 +454,6 @@ export function PracticeRunner({ quiz, questions, initialResult, draftOwner, lat
     setDock(nextDock);
     setDockOffset(50);
     try { localStorage.setItem(DOCK_STORAGE_KEY, JSON.stringify({ dock: nextDock, offset: 50 })); } catch { /* Ignore storage error. */ }
-  }
-
-  function beginGesture(event: PointerEvent<HTMLElement>) {
-    if (!event.isPrimary || event.button !== 0) return;
-    gesture.current = { pointer: event.pointerId, x: event.clientX, y: event.clientY };
-  }
-
-  function finishGesture(event: PointerEvent<HTMLElement>, opening: boolean) {
-    const start = gesture.current;
-    gesture.current = null;
-    if (!start || start.pointer !== event.pointerId) return;
-    const dx = event.clientX - start.x;
-    const dy = event.clientY - start.y;
-    const threshold = 38;
-    const horizontalOk = dock === 'left'
-      ? (opening ? dx > threshold : -dx > threshold)
-      : (opening ? -dx > threshold : dx > threshold);
-    if (!horizontalOk || Math.abs(dx) < 1.4 * Math.abs(dy)) return;
-    event.preventDefault();
-    if (opening) openDrawer();
-    else closeDrawer();
   }
 
   function resizeAt(x: number) {
@@ -647,9 +606,6 @@ export function PracticeRunner({ quiz, questions, initialResult, draftOwner, lat
                 <GripHorizontal size={18} aria-hidden="true" />
               </div>
             )}
-            {!isVerticalSplit && <div className="practice-edge-zone" hidden={drawerOpen}
-              onPointerDown={beginGesture}
-              onPointerUp={(event) => finishGesture(event, true)} onPointerCancel={() => { gesture.current = null; }} />}
             <button type="button" className="practice-dock-button" ref={edgeHandle} aria-controls="practice-questions"
               aria-expanded={drawerOpen} aria-hidden={drawerOpen && !dragPos}
               data-dock={effectiveDock} data-dragging={dragPos ? 'true' : undefined}
@@ -673,9 +629,6 @@ export function PracticeRunner({ quiz, questions, initialResult, draftOwner, lat
           </>}
           <section id="practice-questions" className={'practice-pane practice-questions' + (reading ? ' practice-side-window' : '')}
             data-open={drawerOpen} data-dock={reading ? dock : undefined} aria-label={result ? 'Lời giải từng câu' : 'Câu hỏi'} tabIndex={0}
-            onPointerDown={reading && drawerOpen && !isVerticalSplit ? beginGesture : undefined}
-            onPointerUp={reading && drawerOpen && !isVerticalSplit ? (event) => finishGesture(event, false) : undefined}
-            onPointerCancel={() => { gesture.current = null; }}
             onKeyDown={(event) => {
               if (drawerOpen && event.key === 'Escape') { event.stopPropagation(); closeDrawer(); }
             }}>
