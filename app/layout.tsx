@@ -12,12 +12,14 @@ export const viewport: Viewport = {
   maximumScale: 1,
   viewportFit: 'cover',
   interactiveWidget: 'resizes-content',
+  themeColor: '#2449e8',
 };
 
 export const metadata:Metadata={
   metadataBase:new URL(siteOrigin()),
   title:'ZLAB — Học hết mình. Bật chất riêng bạn.',
   description:'IELTS, Cambridge KET, tiếng Anh, Toán và Văn tại Nhà Bè. Tìm lớp phù hợp cùng ZLAB.',
+  appleWebApp:{capable:true,statusBarStyle:'default',title:'ZLAB'},
   icons:{icon:[{url:'/icon.png',type:'image/png',sizes:'64x64'}],apple:[{url:'/apple-icon.png',sizes:'180x180'}]},
   openGraph:{title:'ZLAB — Học hết mình. Bật chất riêng bạn.',description:'IELTS, Cambridge KET, tiếng Anh, Toán và Văn tại Nhà Bè. Tìm lớp phù hợp cùng ZLAB.',images:[{url:'/assets/logo.png',width:512,height:512,alt:'Logo ZLAB'}]},
 };

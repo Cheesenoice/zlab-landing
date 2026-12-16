@@ -1,6 +1,6 @@
 'use client';
 
-import { Eraser, Eye, EyeOff, Highlighter, Lightbulb, Minus, Plus, X } from 'lucide-react';
+import { Eraser, Eye, EyeOff, Highlighter, Lightbulb, Maximize2, Minimize2, Minus, Plus, X } from 'lucide-react';
 import { Fragment, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
 import { splitReadingParagraphs } from '@/lib/practice/passage';
 
@@ -127,6 +127,8 @@ export function ReadingPassage({
   const [pickerOpen, setPickerOpen] = useState(false);
   const [fontOpen, setFontOpen] = useState(false);
   const [showHighlights, setShowHighlights] = useState(true);
+  const [canFullscreen, setCanFullscreen] = useState(false);
+  const [isFullscreen, setIsFullscreen] = useState(false);
   const [stroke, setStroke] = useState<{ start: WordPoint; current: WordPoint } | null>(null);
   const [eraser, setEraser] = useState<EraserTarget | null>(null);
   const [openHint, setOpenHint] = useState<{ hint: ReadingHint; rect: DOMRect } | null>(null);
@@ -229,6 +231,24 @@ export function ReadingPassage({
   useEffect(() => {
     if (evidence) evidenceMark.current?.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'nearest' });
   }, [evidence]);
+
+  useEffect(() => {
+    const standalone = window.matchMedia('(display-mode: standalone)').matches;
+    setCanFullscreen(!standalone && Boolean(document.fullscreenEnabled && document.documentElement.requestFullscreen));
+    function onFullscreenChange() {
+      setIsFullscreen(Boolean(document.fullscreenElement));
+    }
+    onFullscreenChange();
+    document.addEventListener('fullscreenchange', onFullscreenChange);
+    return () => document.removeEventListener('fullscreenchange', onFullscreenChange);
+  }, []);
+
+  async function toggleFullscreen() {
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen();
+      else await document.documentElement.requestFullscreen();
+    } catch { /* Fullscreen may be blocked by browser policy. */ }
+  }
 
   function effectiveStartPoint(state: PointerState, current: WordPoint): WordPoint {
     if (!state.anchorMark || state.anchorMark.color !== brushColor) return state.startPoint;
@@ -572,6 +592,18 @@ export function ReadingPassage({
             </div>
           )}
         </div>
+      )}
+      {canFullscreen && (
+        <button
+          className="practice-rail-button practice-fullscreen-btn"
+          type="button"
+          aria-pressed={isFullscreen}
+          aria-label={isFullscreen ? 'Thoát toàn màn hình' : 'Toàn màn hình'}
+          title={isFullscreen ? 'Thoát toàn màn hình' : 'Toàn màn hình'}
+          onClick={() => void toggleFullscreen()}
+        >
+          {isFullscreen ? <Minimize2 size={17} aria-hidden="true" /> : <Maximize2 size={17} aria-hidden="true" />}
+        </button>
       )}
     </div>
 
