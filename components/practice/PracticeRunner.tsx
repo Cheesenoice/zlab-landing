@@ -7,12 +7,12 @@ import { Modal } from '@/components/portal/Modal';
 import { countWords, isBlankQuestion, readWritingRubric, writingCriteria } from '@/lib/practice/grading';
 import type { LinearExplanationData, PracticeGradingStatus, PracticeVocabularyItem, Quiz, QuizQuestion } from '@/lib/types/zlab';
 import { fold } from '@/lib/public/editorial';
-import { ReadingPassage, type ReadingEvidence } from './ReadingPassage';
+import { ReadingPassage, type ReadingEvidence, type ReadingHint } from './ReadingPassage';
 
 export type PracticeQuiz = Pick<Quiz, 'id' | 'title' | 'description' | 'duration_minutes' | 'skill_type'
   | 'passage_md' | 'audio_url' | 'writing_prompt' | 'writing_min_words' | 'sections_json' | 'test_code' | 'note_template_md'>;
 export type PracticeQuestion = Pick<QuizQuestion, 'id' | 'order_index' | 'question_text' | 'points' | 'question_type' | 'section_label'>
-  & { options: string[] };
+  & { options: string[]; evidence_paragraph?: number | null; evidence_quote?: string | null; hint_text?: string | null };
 export type PracticeReviewQuestion = PracticeQuestion & {
   answer: string | null; correct_option: string; accepted_answers?: string[]; explanation: string | null;
   is_correct: boolean | null; awarded_points: number;
@@ -241,6 +241,7 @@ export function PracticeRunner({ quiz, questions, initialResult, draftOwner, lat
   const [sheetOpen, setSheetOpen] = useState(false);
   const [reviewTab, setReviewTab] = useState<'explanation' | 'vocabulary'>('explanation');
   const [activeEvidence, setActiveEvidence] = useState<ReadingEvidence | null>(null);
+  const [hintMode, setHintMode] = useState(false);
   const [flagged, setFlagged] = useState<string[]>([]);
   const [split, setSplit] = useState(52);
   const edgeHandle = useRef<HTMLButtonElement>(null);
@@ -322,6 +323,13 @@ export function PracticeRunner({ quiz, questions, initialResult, draftOwner, lat
     if (result) document.getElementById('practice-result-title')?.focus();
   }, [result]);
 
+  useEffect(() => {
+    if (!drawerOpen || typeof window === 'undefined' || !window.matchMedia('(max-width: 900px)').matches) return;
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => { document.body.style.overflow = previous; };
+  }, [drawerOpen]);
+
   function start() {
     if (writing) {
       try { setEssay(localStorage.getItem(draftKey) ?? ''); } catch { /* Continue with the in-memory draft. */ }
@@ -343,6 +351,7 @@ export function PracticeRunner({ quiz, questions, initialResult, draftOwner, lat
     setError('');
     setDrawerOpen(false);
     setActiveEvidence(null);
+    setHintMode(false);
     setReviewTab('explanation');
     setActiveQuestion(undefined);
     autoSubmitted.current = false;
@@ -350,10 +359,9 @@ export function PracticeRunner({ quiz, questions, initialResult, draftOwner, lat
 
   function openDrawer() {
     setDrawerOpen(true);
-    requestAnimationFrame(() => drawerClose.current?.focus({ preventScroll: true }));
   }
 
-  function closeDrawer(restoreFocus = true) {
+  function closeDrawer(restoreFocus = false) {
     setDrawerOpen(false);
     if (restoreFocus) requestAnimationFrame(() => edgeHandle.current?.focus({ preventScroll: true }));
   }
@@ -406,6 +414,22 @@ export function PracticeRunner({ quiz, questions, initialResult, draftOwner, lat
       requestAnimationFrame(() => document.getElementById('practice-reading')?.focus({ preventScroll: true }));
     }
   }
+  const readingHints: ReadingHint[] = reading
+    ? currentQuestions.flatMap((question) => {
+      const review = reviews.get(question.id);
+      const quote = review?.evidence_quote ?? question.evidence_quote ?? null;
+      const paragraph = review?.evidence_paragraph ?? question.evidence_paragraph ?? null;
+      if (!quote && !paragraph) return [];
+      return [{
+        questionId: question.id,
+        questionOrder: question.order_index,
+        quote,
+        paragraph,
+        hintText: question.hint_text ?? null,
+        explanation: review?.explanation ?? null,
+      }];
+    })
+    : [];
   const active = startedAt !== null || Boolean(result);
   const time = [Math.floor(seconds / 60), seconds % 60].map((part) => String(part).padStart(2, '0')).join(':');
   return <section className="practice-runner" data-active={active} data-reading={reading} data-listening={listening && active} aria-label="Làm bài">
@@ -471,7 +495,8 @@ export function PracticeRunner({ quiz, questions, initialResult, draftOwner, lat
           style={reading ? { '--practice-split': split + '%' } as CSSProperties : undefined}>
           {reading && <>
             <ReadingPassage key={quiz.id} quizId={quiz.id} passage={quiz.passage_md} activeEvidence={activeEvidence}
-              onClearEvidence={() => setActiveEvidence(null)} />
+              onClearEvidence={() => setActiveEvidence(null)} hints={readingHints} hintMode={hintMode}
+              onToggleHintMode={() => setHintMode((value) => !value)} reviewMode={Boolean(result)} />
             <div className="practice-resizer" role="separator" aria-label="Đổi chiều rộng bài đọc" aria-orientation="vertical"
               aria-controls="practice-reading" aria-valuemin={35} aria-valuemax={65} aria-valuenow={Math.round(split)} tabIndex={0}
               onPointerDown={(event) => { if (event.button === 0) event.currentTarget.setPointerCapture(event.pointerId); }}
@@ -483,13 +508,11 @@ export function PracticeRunner({ quiz, questions, initialResult, draftOwner, lat
                 setSplit(Math.min(65, Math.max(35, values[event.key])));
               }}><MoveHorizontal size={16} aria-hidden="true" /></div>
             <div className="practice-edge-zone" hidden={drawerOpen}
-              onPointerDown={(event) => { beginGesture(event); event.currentTarget.setPointerCapture(event.pointerId); }}
+              onPointerDown={beginGesture}
               onPointerUp={(event) => finishGesture(event, true)} onPointerCancel={() => { gesture.current = null; }} />
             <button type="button" className="practice-edge-handle" ref={edgeHandle} aria-controls="practice-questions"
-              aria-expanded={drawerOpen} onClick={openDrawer} onPointerDown={(event) => {
-                beginGesture(event);
-                event.currentTarget.setPointerCapture(event.pointerId);
-              }} onPointerUp={(event) => finishGesture(event, true)} onPointerCancel={() => { gesture.current = null; }}>
+              aria-expanded={drawerOpen} aria-hidden={drawerOpen} data-hidden={drawerOpen ? 'true' : undefined}
+              tabIndex={drawerOpen ? -1 : 0} onClick={openDrawer}>
               <ChevronLeft size={17} aria-hidden="true" /><span>{result ? 'Giải thích' : 'Câu hỏi'}</span>
               {!result && <strong>{answered}/{questions.length}</strong>}
             </button>

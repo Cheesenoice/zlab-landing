@@ -1,5 +1,5 @@
 import { getDb } from '@/lib/db/client';
-import { publicOptions, publicSectionsJson } from '@/lib/api/quizzes';
+import { extractHintText, publicOptions, publicSectionsJson } from '@/lib/api/quizzes';
 import type { CourseCategory, Post, Quiz } from '@/lib/types/zlab';
 import type { LandingContent, PublicClass, PublicCourse, PublicPostPreview, PublicSampleTest } from './shared';
 
@@ -96,15 +96,25 @@ export function sampleQuiz(id: string): SampleQuiz | undefined {
 }
 
 export type SampleQuestion = Pick<import('@/lib/types/zlab').QuizQuestion,
-  'id' | 'order_index' | 'question_text' | 'points' | 'question_type' | 'section_label'> & { options: string[] };
+  'id' | 'order_index' | 'question_text' | 'points' | 'question_type' | 'section_label'> & {
+  options: string[];
+  evidence_paragraph?: number | null;
+  evidence_quote?: string | null;
+  hint_text?: string | null;
+};
 
 export function sampleQuestions(id: string): SampleQuestion[] {
   const rows = getDb().prepare(`
-    SELECT x.id, x.order_index, x.question_text, x.options_json, x.points, x.question_type, x.section_label
+    SELECT x.id, x.order_index, x.question_text, x.options_json, x.points, x.question_type, x.section_label,
+      x.evidence_paragraph, x.evidence_quote, x.explanation_steps_json
     FROM quiz_questions x JOIN quizzes q ON q.id = x.quiz_id
     WHERE q.id = ? AND q.is_published = 1 AND q.is_sample = 1 ORDER BY x.order_index, x.id
-  `).all(id) as unknown as (Omit<SampleQuestion, 'options'> & { options_json: string })[];
-  return rows.map(({ options_json, ...question }) => ({ ...question, options: publicOptions(options_json) }));
+  `).all(id) as unknown as (Omit<SampleQuestion, 'options' | 'hint_text'> & { options_json: string; explanation_steps_json: string | null })[];
+  return rows.map(({ options_json, explanation_steps_json, ...question }) => ({
+    ...question,
+    options: publicOptions(options_json),
+    hint_text: extractHintText(explanation_steps_json),
+  }));
 }
 
 function string(value: unknown): string | undefined {

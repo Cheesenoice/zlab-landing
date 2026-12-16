@@ -199,10 +199,24 @@ export function replaceQuestions(id: string, questions: QuestionInput[]) {
   }
 }
 
+export function extractHintText(explanationStepsJson: string | null | undefined): string | null {
+  const parsed = parseJson(explanationStepsJson);
+  if (!isLinearExplanation(parsed)) return null;
+  const lines = parsed.steps.slice(0, 2)
+    .map((step) => step.body.trim())
+    .filter(Boolean);
+  return lines.length ? lines.join('\n') : null;
+}
+
 export function publicQuestion(question: QuizQuestion) {
-  const { id, order_index, question_text, options_json, points, question_type, section_label } = question;
+  const { id, order_index, question_text, options_json, points, question_type, section_label, evidence_paragraph, evidence_quote, explanation_steps_json } = question;
   const options = publicOptions(options_json);
-  return { id, order_index, question_text, options_json: JSON.stringify(options), options, points, question_type, section_label };
+  return {
+    id, order_index, question_text, options_json: JSON.stringify(options), options, points, question_type, section_label,
+    evidence_paragraph: evidence_paragraph ?? null,
+    evidence_quote: evidence_quote ?? null,
+    hint_text: extractHintText(explanation_steps_json),
+  };
 }
 
 export function publicOptions(serialized: string): string[] {
