@@ -1,24 +1,26 @@
 'use client';
 
 import Link from 'next/link';
-import { ArrowRight, BookOpen, Check, Clock3, Headphones, PencilLine, RotateCcw, Send } from 'lucide-react';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { ArrowLeft, ArrowRight, BookOpen, ChevronLeft, ChevronRight, ClipboardList, Clock3, Crosshair, Headphones, MoveHorizontal, PencilLine, RotateCcw, Search, Send, X } from 'lucide-react';
+import { Fragment, useCallback, useEffect, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from 'react';
 import { Modal } from '@/components/portal/Modal';
 import { countWords, isBlankQuestion, readWritingRubric, writingCriteria } from '@/lib/practice/grading';
-import type { PracticeGradingStatus, Quiz, QuizQuestion } from '@/lib/types/zlab';
-import { ReadingPassage } from './ReadingPassage';
-import { SkillBadge } from './SkillFilter';
+import type { LinearExplanationData, PracticeGradingStatus, PracticeVocabularyItem, Quiz, QuizQuestion } from '@/lib/types/zlab';
+import { fold } from '@/lib/public/editorial';
+import { ReadingPassage, type ReadingEvidence } from './ReadingPassage';
 
 export type PracticeQuiz = Pick<Quiz, 'id' | 'title' | 'description' | 'duration_minutes' | 'skill_type'
-  | 'passage_md' | 'audio_url' | 'writing_prompt' | 'writing_min_words' | 'sections_json'>;
+  | 'passage_md' | 'audio_url' | 'writing_prompt' | 'writing_min_words' | 'sections_json' | 'test_code' | 'note_template_md'>;
 export type PracticeQuestion = Pick<QuizQuestion, 'id' | 'order_index' | 'question_text' | 'points' | 'question_type' | 'section_label'>
   & { options: string[] };
 export type PracticeReviewQuestion = PracticeQuestion & {
   answer: string | null; correct_option: string; accepted_answers?: string[]; explanation: string | null;
   is_correct: boolean | null; awarded_points: number;
+  evidence_quote?: string | null; evidence_paragraph?: number | null; explanation_steps?: LinearExplanationData | null;
 };
 export type PracticeResult = {
   attemptId: string | null; score: number | null; maxScore: number | null; review: PracticeReviewQuestion[];
+  band_score?: number | null; vocabulary?: PracticeVocabularyItem[];
   grading_status: PracticeGradingStatus; audio_script?: string | null; word_count?: number | null;
   rubric_json?: string | null; teacher_feedback?: string | null; writing_text?: string | null;
 };
@@ -26,6 +28,7 @@ type Section = { label?: string; instructions_md?: string; audio_url?: string | 
 type Props = {
   quiz: PracticeQuiz; questions: PracticeQuestion[]; initialResult?: PracticeResult;
   draftOwner?: string; latestReviewUrl?: string; retryUrl?: string;
+  backHref?: string; backLabel?: string;
 };
 
 const truthOptions = ['TRUE', 'FALSE', 'NOT GIVEN'];
@@ -130,7 +133,91 @@ function ResultSummary({ result, writing }: { result: PracticeResult; writing: b
   </section>;
 }
 
-export function PracticeRunner({ quiz, questions, initialResult, draftOwner, latestReviewUrl, retryUrl }: Props) {
+function correctAnswer(question: PracticeReviewQuestion) {
+  return question.accepted_answers?.length ? question.accepted_answers.join(' / ') : answerLabel(question, question.correct_option);
+}
+
+function LinearReview({ explanation, fallback }: { explanation?: LinearExplanationData | null; fallback: string | null }) {
+  if (!explanation && !fallback) return null;
+  return <details className="practice-linear">
+    <summary>{explanation ? 'Giải thích từng bước' : 'Giải thích'}</summary>
+    {fallback && <p>{fallback}</p>}
+    {explanation && <>
+      <ol className="practice-linear-steps">
+        {explanation.steps.map((step, index) => <li key={index}>
+          <span className="practice-step-label">Step {String(index + 1).padStart(2, '0')}</span>
+          <h4>{step.title.replace(/^Step\s+\d+\s*[:.–-]\s*/i, '')}</h4>
+          <p>{step.body}</p>
+          {step.highlight_quote && <blockquote>{step.highlight_quote}</blockquote>}
+        </li>)}
+      </ol>
+      {!!explanation.paraphrases?.length && <div className="practice-paraphrases">
+        <h4>Đề ⇔ Bài đọc</h4>
+        {explanation.paraphrases.map((pair, index) => <div key={index}>
+          <span>{pair.question_text}</span><span aria-hidden="true">⇔</span><span>{pair.passage_text}</span>
+        </div>)}
+      </div>}
+      {explanation.distractor_note && <div className="practice-distractors">
+        <h4>Những option còn lại</h4><p>{explanation.distractor_note}</p>
+      </div>}
+    </>}
+  </details>;
+}
+
+function Vocabulary({ items }: { items: PracticeVocabularyItem[] }) {
+  const [search, setSearch] = useState('');
+  const visible = items.filter((item) => fold([item.word, item.pos, item.ipa, item.meaning_vi, item.example].join(' '))
+    .includes(fold(search.trim())));
+  return <div className="practice-vocabulary">
+    <label className="practice-search"><Search size={18} aria-hidden="true" />
+      <input className="practice-input" type="search" aria-label="Tìm từ vựng" placeholder="Tìm từ hoặc nghĩa…" value={search}
+        onChange={(event) => setSearch(event.target.value)} />
+    </label>
+    {visible.map((item, index) => <article className="practice-question" key={index}>
+      <header><h3 lang="en">{item.word}</h3>
+        {item.pos && <span className="practice-badge">{item.pos}</span>}{item.ipa && <span>{item.ipa}</span>}</header>
+      <p>{item.meaning_vi}</p>{item.example && <p className="practice-vocabulary-example" lang="en">{item.example}</p>}
+    </article>)}
+    {!visible.length && <p role="status">{items.length ? 'Không tìm thấy từ phù hợp.' : 'Đề này chưa có từ vựng.'}</p>}
+  </div>;
+}
+
+function NoteTemplate({ template, sections, blank }: {
+  template: string; sections: Section[]; blank: (number: number, key: number) => ReactNode;
+}) {
+  let placeholder = 0;
+  function inline(line: string) {
+    return line.split(/(\{\{\d+\}\})/g).map((part, index) => {
+      const match = part.match(/^\{\{(\d+)\}\}$/);
+      if (match) return blank(Number(match[1]), placeholder++);
+      return <Fragment key={'text-' + index}>{part.split(/(\*\*[^*]+\*\*)/g).map((text, index) =>
+        text.startsWith('**') && text.endsWith('**') ? <strong key={index}>{text.slice(2, -2)}</strong> : text)}</Fragment>;
+    });
+  }
+
+  const lines = template.split(/\r?\n/);
+  const bullets = /^\s*(?:[-*+]|\d+[.)])\s+/;
+  const blocks: ReactNode[] = [];
+  for (let index = 0; index < lines.length; index++) {
+    const line = lines[index].trim();
+    if (!line) continue;
+    if (bullets.test(line)) {
+      const start = index;
+      while (index + 1 < lines.length && bullets.test(lines[index + 1])) index++;
+      blocks.push(<ul key={start}>{lines.slice(start, index + 1).map((item, offset) =>
+        <li key={offset}>{inline(item.replace(bullets, ''))}</li>)}</ul>);
+      continue;
+    }
+    const heading = line.match(/^#{1,6}\s+(.+)/)?.[1];
+    const instructions = heading && sections.find(({ label }) => label === heading)?.instructions_md;
+    blocks.push(heading
+      ? <div key={index}><h3>{inline(heading)}</h3>{instructions && <p>{instructions}</p>}</div>
+      : <p key={index}>{inline(line)}</p>);
+  }
+  return <div className="practice-note-template">{blocks}</div>;
+}
+
+export function PracticeRunner({ quiz, questions, initialResult, draftOwner, latestReviewUrl, retryUrl, backHref, backLabel }: Props) {
   const reading = quiz.skill_type === 'READING';
   const listening = quiz.skill_type === 'LISTENING';
   const writing = quiz.skill_type === 'WRITING';
@@ -144,7 +231,16 @@ export function PracticeRunner({ quiz, questions, initialResult, draftOwner, lat
   const [pending, setPending] = useState(false);
   const [confirm, setConfirm] = useState(false);
   const [error, setError] = useState('');
-  const [readingTab, setReadingTab] = useState<'passage' | 'questions'>('passage');
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const [reviewTab, setReviewTab] = useState<'explanation' | 'vocabulary'>('explanation');
+  const [activeEvidence, setActiveEvidence] = useState<ReadingEvidence | null>(null);
+  const [split, setSplit] = useState(52);
+  const edgeHandle = useRef<HTMLButtonElement>(null);
+  const drawerClose = useRef<HTMLButtonElement>(null);
+  const sheetButton = useRef<HTMLButtonElement>(null);
+  const workspace = useRef<HTMLDivElement>(null);
+  const gesture = useRef<{ pointer: number; x: number; y: number } | null>(null);
   const [activeQuestion, setActiveQuestion] = useState<string>();
   const questionNodes = useRef(new Map<string, HTMLElement>());
   const submitting = useRef(false);
@@ -156,6 +252,18 @@ export function PracticeRunner({ quiz, questions, initialResult, draftOwner, lat
   const reviews = new Map(result?.review.map((question) => [question.id, question]));
   const answered = questions.filter((question) => answers[question.id]?.trim()).length;
   const locked = pending || seconds === 0;
+  const correctCount = result?.review.filter((question) => question.is_correct).length ?? 0;
+  const activeIndex = Math.max(0, currentQuestions.findIndex((question) => question.id === activeQuestion));
+  const noteNumbers = Array.from(quiz.note_template_md?.matchAll(/\{\{(\d+)\}\}/g) ?? [], (match) => Number(match[1]));
+
+  function bindQuestion(id: string, element: HTMLElement | null) {
+    if (element) questionNodes.current.set(id, element);
+    else questionNodes.current.delete(id);
+  }
+
+  function updateAnswer(id: string, value: string) {
+    setAnswers((previous) => ({ ...previous, [id]: value }));
+  }
 
   const submit = useCallback(async () => {
     if (submitting.current || startedAt === null || result) return;
@@ -173,7 +281,7 @@ export function PracticeRunner({ quiz, questions, initialResult, draftOwner, lat
         : response.status === 403 ? 'Bạn chưa có quyền nộp đề này.' : 'Chưa nộp được bài. Vui lòng thử lại.');
       const data = await response.json() as PracticeResult;
       setResult(data);
-      setReadingTab('questions');
+      setReviewTab('explanation');
       if (writing) {
         try { localStorage.removeItem(draftKey); } catch { /* Storage can be disabled in the browser. */ }
       }
@@ -222,29 +330,89 @@ export function PracticeRunner({ quiz, questions, initialResult, draftOwner, lat
     setEssay('');
     setResult(undefined);
     setError('');
-    setReadingTab('passage');
+    setDrawerOpen(false);
+    setActiveEvidence(null);
+    setReviewTab('explanation');
     setActiveQuestion(undefined);
     autoSubmitted.current = false;
   }
 
+  function openDrawer() {
+    setDrawerOpen(true);
+    requestAnimationFrame(() => drawerClose.current?.focus({ preventScroll: true }));
+  }
+
+  function closeDrawer(restoreFocus = true) {
+    setDrawerOpen(false);
+    if (restoreFocus) requestAnimationFrame(() => edgeHandle.current?.focus({ preventScroll: true }));
+  }
+
+  function beginGesture(event: PointerEvent<HTMLElement>) {
+    if (!event.isPrimary || event.button !== 0) return;
+    gesture.current = { pointer: event.pointerId, x: event.clientX, y: event.clientY };
+  }
+
+  function finishGesture(event: PointerEvent<HTMLElement>, opening: boolean) {
+    const start = gesture.current;
+    gesture.current = null;
+    if (!start || start.pointer !== event.pointerId) return;
+    const dx = event.clientX - start.x;
+    const dy = event.clientY - start.y;
+    if ((opening ? -dx : dx) < 38 || Math.abs(dx) < 1.4 * Math.abs(dy)) return;
+    event.preventDefault();
+    if (opening) openDrawer();
+    else closeDrawer();
+  }
+
+  function resizeAt(x: number) {
+    const bounds = workspace.current?.getBoundingClientRect();
+    if (bounds?.width) setSplit(Math.min(65, Math.max(35, (x - bounds.left) / bounds.width * 100)));
+  }
+
   function goToQuestion(id: string) {
-    setReadingTab('questions');
+    setSheetOpen(false);
+    setReviewTab('explanation');
     setActiveQuestion(id);
+    if (reading && window.matchMedia('(max-width: 900px)').matches) setDrawerOpen(true);
     requestAnimationFrame(() => {
       const target = questionNodes.current.get(id);
+      const choice = document.querySelector<HTMLButtonElement>('.practice-palette [aria-current="step"]');
       target?.focus({ preventScroll: true });
       target?.scrollIntoView({ block: 'start', inline: 'nearest' });
+      choice?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     });
   }
 
+  function locateAnswer(question: PracticeReviewQuestion, number: number) {
+    setActiveQuestion(question.id);
+    closeDrawer(false);
+    setActiveEvidence({
+      questionOrder: number,
+      quote: question.evidence_quote || question.explanation_steps?.steps.find((step) => step.highlight_quote)?.highlight_quote,
+      paragraph: question.evidence_paragraph,
+    });
+    if (window.matchMedia('(max-width: 900px)').matches) {
+      requestAnimationFrame(() => document.getElementById('practice-reading')?.focus({ preventScroll: true }));
+    }
+  }
   const active = startedAt !== null || Boolean(result);
   const time = [Math.floor(seconds / 60), seconds % 60].map((part) => String(part).padStart(2, '0')).join(':');
-  return <section className="practice-runner" data-active={active} data-listening={listening && active} aria-label="Làm bài">
+  return <section className="practice-runner" data-active={active} data-reading={reading} data-listening={listening && active} aria-label="Làm bài">
     <header className="practice-header">
-      <div className="practice-heading"><SkillBadge skill={quiz.skill_type} /><h1 title={quiz.title}>{quiz.title}</h1></div>
+      <div className="practice-heading">
+        {backHref && <Link className="practice-exam-back" href={backHref} title={backLabel ?? 'Quay lại'}>
+          <ArrowLeft size={16} aria-hidden="true" /><span>{backLabel ?? 'Quay lại'}</span>
+        </Link>}
+        <h1 title={quiz.title}>{quiz.test_code ? quiz.test_code + ' · ' : ''}{quiz.title}</h1>
+      </div>
       <div className="practice-header-actions">
         {!result && <span className="practice-clock" role="timer" data-urgent={active && seconds < 60}
           aria-label={`Còn ${Math.floor(seconds / 60)} phút ${seconds % 60} giây`}><Clock3 size={18} aria-hidden="true" />{time}</span>}
+        {result?.band_score != null && <span className="practice-band">Band {result.band_score.toFixed(1)} · {correctCount}/{result.review.length}</span>}
+        {active && <button type="button" className="practice-button practice-sheet-button" ref={sheetButton}
+          aria-label="Xem Answer Sheet" title="Xem Answer Sheet" onClick={() => setSheetOpen(true)}>
+          <ClipboardList size={17} aria-hidden="true" /><span>Xem Answer Sheet</span>
+        </button>}
         {active && !result && <button type="button" className="practice-button practice-primary" disabled={pending}
           onClick={() => error || seconds === 0 ? void submit() : setConfirm(true)}><Send size={15} aria-hidden="true" />
           {pending ? 'Đang nộp…' : 'Nộp bài'}</button>}
@@ -267,7 +435,7 @@ export function PracticeRunner({ quiz, questions, initialResult, draftOwner, lat
       {error && <div className="practice-notice" role="alert">{error}
         {seconds === 0 && writing && !essay.trim() && <button type="button" className="practice-button" onClick={reset}>Làm lại</button>}
       </div>}
-      {result && <ResultSummary result={result} writing={writing} />}
+      {result && !reading && <ResultSummary result={result} writing={writing} />}
       {listening && result && <section className="practice-transcript"><h2>Audioscript</h2>
         <p>{result.audio_script || 'Đề này chưa có nội dung bài nghe.'}</p></section>}
       {writing ? <div className="practice-workspace practice-writing-grid">
@@ -288,57 +456,140 @@ export function PracticeRunner({ quiz, questions, initialResult, draftOwner, lat
             placeholder="Viết bài của bạn tại đây..." value={essay} readOnly={Boolean(result) || locked} onChange={(event) => updateEssay(event.target.value)} />
         </section>
       </div> : <>
-        {reading && <nav className="practice-reading-tabs" aria-label="Nội dung đề đọc">
-          <button type="button" className="practice-button" aria-controls="practice-reading" aria-pressed={readingTab === 'passage'} onClick={() => setReadingTab('passage')}>Bài đọc</button>
-          <button type="button" className="practice-button" aria-controls="practice-questions" aria-pressed={readingTab === 'questions'} onClick={() => setReadingTab('questions')}>Câu hỏi</button>
-        </nav>}
-        <div className={reading ? 'practice-workspace practice-reading-grid' : 'practice-workspace'} data-tab={readingTab}>
-          {reading && <ReadingPassage passage={quiz.passage_md} />}
-          <section id="practice-questions" className="practice-pane practice-questions" aria-label={result ? 'Lời giải từng câu' : 'Câu hỏi'} tabIndex={0}>
-            <div className="practice-pane-bar"><h2>{result ? 'Lời giải từng câu' : 'Câu hỏi'}</h2>
-              {!result && <span className="practice-word-count">{answered}/{questions.length} câu đã trả lời</span>}</div>
-            <div className="practice-question-list">
+        <div ref={workspace} className={reading ? 'practice-workspace practice-reading-grid' : 'practice-workspace'}
+          style={reading ? { '--practice-split': split + '%' } as CSSProperties : undefined}>
+          {reading && <>
+            <ReadingPassage key={quiz.id} quizId={quiz.id} passage={quiz.passage_md} activeEvidence={activeEvidence} />
+            <div className="practice-resizer" role="separator" aria-label="Đổi chiều rộng bài đọc" aria-orientation="vertical"
+              aria-controls="practice-reading" aria-valuemin={35} aria-valuemax={65} aria-valuenow={Math.round(split)} tabIndex={0}
+              onPointerDown={(event) => { if (event.button === 0) event.currentTarget.setPointerCapture(event.pointerId); }}
+              onPointerMove={(event) => { if (event.currentTarget.hasPointerCapture(event.pointerId)) resizeAt(event.clientX); }}
+              onKeyDown={(event) => {
+                const values: Record<string, number> = { ArrowLeft: split - 2, ArrowRight: split + 2, Home: 35, End: 65 };
+                if (!Object.hasOwn(values, event.key)) return;
+                event.preventDefault();
+                setSplit(Math.min(65, Math.max(35, values[event.key])));
+              }}><MoveHorizontal size={16} aria-hidden="true" /></div>
+            <div className="practice-edge-zone" hidden={drawerOpen}
+              onPointerDown={(event) => { beginGesture(event); event.currentTarget.setPointerCapture(event.pointerId); }}
+              onPointerUp={(event) => finishGesture(event, true)} onPointerCancel={() => { gesture.current = null; }} />
+            <button type="button" className="practice-edge-handle" ref={edgeHandle} aria-controls="practice-questions"
+              aria-expanded={drawerOpen} onClick={openDrawer} onPointerDown={(event) => {
+                beginGesture(event);
+                event.currentTarget.setPointerCapture(event.pointerId);
+              }} onPointerUp={(event) => finishGesture(event, true)} onPointerCancel={() => { gesture.current = null; }}>
+              <ChevronLeft size={17} aria-hidden="true" /><span>{result ? 'Giải thích' : 'Câu hỏi'}</span>
+              {!result && <strong>{answered}/{questions.length}</strong>}
+            </button>
+            {drawerOpen && <div className="practice-drawer-backdrop" onClick={() => closeDrawer()} />}
+          </>}
+          <section id="practice-questions" className={'practice-pane practice-questions' + (reading ? ' practice-side-window' : '')}
+            data-open={drawerOpen} aria-label={result ? 'Lời giải từng câu' : 'Câu hỏi'} tabIndex={0}
+            onPointerDown={reading && drawerOpen ? beginGesture : undefined}
+            onPointerUp={reading && drawerOpen ? (event) => finishGesture(event, false) : undefined}
+            onPointerCancel={() => { gesture.current = null; }}
+            onKeyDown={(event) => {
+              if (drawerOpen && event.key === 'Escape') { event.stopPropagation(); closeDrawer(); }
+            }}>
+            <div className="practice-pane-bar"><h2>{result ? 'Xem lại bài' : 'Câu hỏi'}</h2>
+              {!result && <span className="practice-word-count">{answered}/{questions.length} đã trả lời</span>}
+              {reading && <button type="button" ref={drawerClose} className="practice-button practice-drawer-close"
+                aria-label="Đóng cửa sổ câu hỏi" onClick={() => closeDrawer()}><X size={18} aria-hidden="true" /></button>}
+              {reading && result && <div className="practice-review-tabs" role="group" aria-label="Nội dung xem lại">
+                <button type="button" className="practice-button" aria-pressed={reviewTab === 'explanation'}
+                  onClick={() => setReviewTab('explanation')}>Giải thích</button>
+                <button type="button" className="practice-button" aria-pressed={reviewTab === 'vocabulary'}
+                  onClick={() => setReviewTab('vocabulary')}>Từ vựng</button>
+              </div>}
+            </div>
+            {reading && result && reviewTab === 'vocabulary' ? <Vocabulary items={result.vocabulary ?? []} /> : <div className="practice-question-list">
               {!currentQuestions.length && <p>Đề này chưa có câu hỏi.</p>}
+              {!result && quiz.note_template_md && <NoteTemplate template={quiz.note_template_md} sections={sections} blank={(number, key) => {
+                const question = currentQuestions.find((item) => item.order_index === number && item.question_type === 'NOTE_COMPLETION');
+                if (!question) return <span key={key}>[{number}]</span>;
+                const first = noteNumbers.indexOf(number) === key;
+                return <label key={key} className="practice-note-blank">
+                  <span aria-hidden="true">[{number}]</span>
+                  <input className="practice-input" aria-label={'Đáp án câu ' + number} ref={first ? (element) => bindQuestion(question.id, element) : undefined}
+                    value={answers[question.id] ?? ''} disabled={locked} autoComplete="off" maxLength={20000}
+                    onChange={(event) => updateAnswer(question.id, event.target.value)} />
+                </label>;
+              }} />}
               {currentQuestions.map((question, index) => {
                 const review = reviews.get(question.id);
+                if (!result && question.question_type === 'NOTE_COMPLETION' && noteNumbers.includes(question.order_index)) return null;
+                const number = question.order_index;
                 const [status, statusLabel] = questionStatus(review, answers[question.id]);
                 const beginsSection = question.section_label && question.section_label !== currentQuestions[index - 1]?.section_label;
                 const instructions = beginsSection && sections.find((section) => section.label === question.section_label)?.instructions_md;
+                const hasEvidence = review && (review.evidence_quote || review.evidence_paragraph ||
+                  review.explanation_steps?.steps.some((step) => step.highlight_quote));
                 return <div key={question.id}>
                   {beginsSection && <div className="practice-section-label"><h3>{question.section_label}</h3>{instructions && <p>{instructions}</p>}</div>}
-                  <article tabIndex={-1} ref={(element) => {
-                    if (element) questionNodes.current.set(question.id, element);
-                    else questionNodes.current.delete(question.id);
-                  }} className="practice-question">
-                    <div className="practice-question-title"><span className="practice-question-number">{index + 1}</span>
+                  <article tabIndex={-1} ref={(element) => bindQuestion(question.id, element)} className="practice-question">
+                    <div className="practice-question-title"><span className="practice-question-number">{number}</span>
                       <h3>{question.question_text}</h3>{review && <span className="practice-badge" data-state={status}>{statusLabel}</span>}</div>
                     {review ? <div className="practice-question-review">
-                      <p><strong>Câu trả lời của bạn</strong> {answerLabel(question, review.answer)}</p>
-                      {review.is_correct !== null && <p><strong>Đáp án đúng</strong> {review.accepted_answers?.length
-                        ? review.accepted_answers.join(' / ') : answerLabel(question, review.correct_option)}</p>}
-                      {review.explanation && <p><strong>Giải thích</strong> {review.explanation}</p>}
-                    </div> : <fieldset disabled={locked} aria-label={`Câu ${index + 1}`}>
-                      <QuestionInput question={question} number={index + 1} value={answers[question.id] ?? ''}
-                        onChange={(value) => setAnswers((previous) => ({ ...previous, [question.id]: value }))} />
+                      <div className="practice-answer-comparison">
+                        <p><strong>Câu trả lời của bạn</strong> {answerLabel(question, review.answer)}</p>
+                        {review.is_correct !== null && <p><strong>Đáp án đúng</strong> {correctAnswer(review)}</p>}
+                      </div>
+                      {reading && hasEvidence && <button className="practice-button practice-primary practice-locate" type="button"
+                        onClick={() => locateAnswer(review, number)}><Crosshair size={17} aria-hidden="true" /> Định vị đáp án</button>}
+                      <LinearReview explanation={review.explanation_steps} fallback={review.explanation} />
+                    </div> : <fieldset disabled={locked} aria-label={'Câu ' + number}>
+                      <QuestionInput question={question} number={number} value={answers[question.id] ?? ''}
+                        onChange={(value) => updateAnswer(question.id, value)} />
                     </fieldset>}
                   </article>
                 </div>;
               })}
-            </div>
+            </div>}
           </section>
         </div>
-        {currentQuestions.length > 0 && <nav className="practice-palette" aria-label="Chuyển đến câu hỏi">
-          <div className="practice-palette-inner"><strong>Câu hỏi</strong><div className="practice-palette-buttons">
+      </>}
+      {!writing && currentQuestions.length > 0 && <nav className="practice-palette" aria-label="Chuyển đến câu hỏi">
+        <div className="practice-palette-inner">
+          <button type="button" className="practice-button" aria-label="Câu trước" disabled={activeIndex === 0}
+            onClick={() => goToQuestion(currentQuestions[activeIndex - 1].id)}><ChevronLeft size={18} aria-hidden="true" /></button>
+          <div className="practice-palette-buttons">
             {currentQuestions.map((question, index) => {
               const [status, label] = questionStatus(reviews.get(question.id), answers[question.id]);
               return <button type="button" className="practice-button" key={question.id} data-state={status}
-                aria-label={`Câu ${index + 1}, ${label.toLowerCase()}`} aria-current={activeQuestion === question.id ? 'step' : undefined}
-                onClick={() => goToQuestion(question.id)}>{index + 1}{status === 'correct' && <Check size={12} aria-hidden="true" />}</button>;
+                aria-label={'Câu ' + question.order_index + ', ' + label.toLowerCase()} aria-current={activeIndex === index ? 'step' : undefined}
+                onClick={() => goToQuestion(question.id)}>{question.order_index}</button>;
             })}
-          </div></div>
-        </nav>}
-      </>}
+          </div>
+          <button type="button" className="practice-button" aria-label="Câu sau" disabled={activeIndex >= currentQuestions.length - 1}
+            onClick={() => goToQuestion(currentQuestions[activeIndex + 1].id)}><ChevronRight size={18} aria-hidden="true" /></button>
+        </div>
+      </nav>}
+
     </>}
+    {sheetOpen && <Modal open onOpenChange={(open) => {
+      setSheetOpen(open);
+      if (!open) requestAnimationFrame(() => sheetButton.current?.focus());
+    }} title="Answer Sheet">
+      <table className="practice-answer-sheet">
+        <thead><tr><th scope="col">Câu</th><th scope="col">Câu trả lời của bạn</th>
+          {result && <th scope="col">Đáp án đúng</th>}<th scope="col">Trạng thái</th></tr></thead>
+        <tbody>{currentQuestions.map((question) => {
+          const review = reviews.get(question.id);
+          const value = writing ? essay : answers[question.id];
+          const [status, label] = questionStatus(review, value);
+          return <tr key={question.id}><th scope="row"><button className="practice-button" type="button"
+            aria-label={'Đến câu ' + question.order_index} onClick={() => {
+              if (!writing) { goToQuestion(question.id); return; }
+              setSheetOpen(false);
+              requestAnimationFrame(() => document.getElementById('practice-essay')?.focus());
+            }}>{question.order_index}</button></th>
+            <td>{writing ? (value.trim() ? wordCount + ' từ' : '—') : answerLabel(question, review ? review.answer : value?.trim() || null)}</td>
+            {result && <td>{review && review.is_correct !== null ? correctAnswer(review) : '—'}</td>}
+            <td><span className="practice-badge" data-state={status}>{label}</span></td>
+          </tr>;
+        })}</tbody>
+      </table>
+    </Modal>}
     {confirm && <Modal open onOpenChange={setConfirm} title="Nộp bài làm?"
       description={writing ? `Bài viết hiện có ${wordCount} từ.` : `Bạn đã trả lời ${answered} trên ${questions.length} câu.`}>
       <div className="practice-controls">

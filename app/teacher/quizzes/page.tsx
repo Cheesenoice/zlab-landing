@@ -1,8 +1,8 @@
 'use client';
 
 import Link from 'next/link';
-import { ArrowDown, ArrowUp, Plus, Search, Sparkles } from 'lucide-react';
-import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
+import { ArrowDown, ArrowUp, Copy, Plus, Search, Sparkles, Upload } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { EmptyState } from '@/components/portal/EmptyState';
 import { Modal } from '@/components/portal/Modal';
 import { PageHeader } from '@/components/portal/PageHeader';
@@ -10,7 +10,8 @@ import { StatusBadge } from '@/components/portal/StatusBadge';
 import { Toast } from '@/components/portal/Toast';
 import { SkillBadge, skillLabels } from '@/components/practice/SkillFilter';
 import { acceptedBlankAnswers, computeWritingBand, isBlankQuestion, readWritingRubric, writingCriteria, type WritingBandCriteria } from '@/lib/practice/grading';
-import { SAMPLE_PRACTICE_IMPORTS, validatePracticeImportJson } from '@/lib/practice/import-schema';
+import { SAMPLE_PRACTICE_IMPORTS, validatePracticeImportJson, ZLAB_LLM_SYSTEM_PROMPT_V2 } from '@/lib/practice/import-schema';
+import { splitReadingParagraphs } from '@/lib/practice/passage';
 import { fold } from '@/lib/public/editorial';
 import { localDate } from '@/lib/public/shared';
 import type { ClassItem, PracticeQuestionType, PracticeSkillType, Quiz, QuizAttempt, QuizQuestion } from '@/lib/types/zlab';
@@ -125,6 +126,17 @@ export default function TeacherQuizzes() {
   const [raw, setRaw] = useState('');
   const [scanning, setScanning] = useState(false);
   const [scanError, setScanError] = useState('');
+  const [studioTab, setStudioTab] = useState<'import' | 'prompt'>('import');
+  const [loadingFile, setLoadingFile] = useState(false);
+  const [copyStatus, setCopyStatus] = useState('');
+  const fileInput = useRef<HTMLInputElement>(null);
+  const validation = useMemo(() => {
+    if (!raw.trim()) return null;
+    try { return validatePracticeImportJson(JSON.parse(raw)); }
+    catch { return { success: false as const, errors: ['JSON chưa đúng cú pháp.'] }; }
+  }, [raw]);
+  const preview = validation?.success ? validation.data : null;
+  const previewQuestions = preview?.sections.flatMap((section) => section.questions) ?? [];
   const keys = useRef(0);
   const dismiss = useCallback(() => setNotice(''), []);
 
@@ -275,20 +287,43 @@ export default function TeacherQuizzes() {
   }
 
   function openScanner() {
-    setRaw(''); setScanError(''); setScanOpen(true);
+    setRaw('');
+    setScanError('');
+    setCopyStatus('');
+    setStudioTab('import');
+    setScanOpen(true);
+  }
+
+  async function loadJsonFile(file: File) {
+    if (!file.name.toLowerCase().endsWith('.json')) {
+      setScanError('Hãy chọn tệp có đuôi .json.');
+      return;
+    }
+    setLoadingFile(true);
+    setScanError('');
+    try { setRaw((await file.text()).replace(/^\uFEFF/, '')); }
+    catch { setScanError('Chưa thể đọc tệp JSON.'); }
+    finally { setLoadingFile(false); }
+  }
+
+  async function copyPrompt() {
+    try {
+      await navigator.clipboard.writeText(ZLAB_LLM_SYSTEM_PROMPT_V2);
+      setCopyStatus('Đã sao chép System Prompt.');
+    } catch {
+      const prompt = document.getElementById('studio-prompt');
+      if (prompt instanceof HTMLTextAreaElement) { prompt.focus(); prompt.select(); }
+      setCopyStatus('Hãy sao chép phần prompt đã chọn.');
+    }
   }
 
   async function scan(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!raw.trim() || scanning) return;
+    if (!preview || scanning || loadingFile) return;
     setScanError('');
-    let parsed: unknown;
-    try { parsed = JSON.parse(raw); } catch { setScanError('JSON chưa đúng cú pháp. Hãy kiểm tra dấu ngoặc, dấu phẩy và dấu ngoặc kép.'); return; }
-    const validated = validatePracticeImportJson(parsed);
-    if (!validated.success) { setScanError(validated.errors.join('\n')); return; }
     setScanning(true);
     try {
-      const { quiz } = await read<{ quiz: QuizRow }>(`${endpoint}/import-json`, payload('POST', validated.data));
+      const { quiz } = await read<{ quiz: QuizRow }>(`${endpoint}/import-json`, payload('POST', preview));
       setItems((previous) => previous && { ...previous, managed: [quiz, ...previous.managed] });
       setScope(''); setSearch('');
       setScanOpen(false); setNotice('Đã nhập đề dưới dạng bản nháp.');
@@ -430,23 +465,67 @@ export default function TeacherQuizzes() {
           <button type="submit" className="portal-btn portal-btn-primary" disabled={busy}>{busy ? 'Đang lưu…' : 'Lưu đề'}</button></div>
       </form>
     </Modal>}
-    {scanOpen && <Modal open onOpenChange={(open) => { if (!open && !scanning) setScanOpen(false); }} title="Nhập đề từ JSON (Chuẩn AI Scan)"
-      description="Dán JSON theo mẫu V1 hoặc V2 để tạo đề nháp.">
-      <form className="portal-form practice-teacher" onSubmit={scan}>
-        <div className="portal-actions">
-          {importSkills.map((skill) => <button key={skill} className="portal-btn portal-btn-secondary" type="button" disabled={scanning}
-            onClick={() => { setRaw(JSON.stringify(SAMPLE_PRACTICE_IMPORTS[skill], null, 2)); setScanError(''); }}>Nạp mẫu {skillLabels[skill].replace('IELTS ', '')}</button>)}
+    {scanOpen && <Modal open onOpenChange={(open) => { if (!open && !scanning && !loadingFile) setScanOpen(false); }}
+      title="Pro Upload Studio" description="Nhập đề từ JSON theo mẫu V1 hoặc V2 để tạo đề nháp.">
+      <div className="practice-studio-tabs" role="group" aria-label="Công cụ nhập đề">
+        <button className="practice-button" type="button" aria-pressed={studioTab === 'import'} disabled={scanning || loadingFile}
+          onClick={() => setStudioTab('import')}>Nhập đề từ JSON</button>
+        <button className="practice-button" type="button" aria-pressed={studioTab === 'prompt'} disabled={scanning || loadingFile}
+          onClick={() => setStudioTab('prompt')}>Prompt &amp; API LLM (Tích hợp sau)</button>
+      </div>
+      {studioTab === 'import' ? <form className="portal-form practice-teacher" onSubmit={scan}>
+        <div className="practice-controls">
+          <input type="file" ref={fileInput} hidden accept=".json,application/json" onChange={(event) => {
+            const file = event.currentTarget.files?.[0];
+            event.currentTarget.value = '';
+            if (file) void loadJsonFile(file);
+          }} />
+          <button className="practice-button" type="button" disabled={scanning || loadingFile} onClick={() => fileInput.current?.click()}>
+            <Upload size={17} aria-hidden="true" /> {loadingFile ? 'Đang đọc tệp…' : 'Tải file JSON'}</button>
+          {importSkills.map((skill) => <button key={skill} className="practice-button" type="button" disabled={scanning || loadingFile}
+            onClick={() => { setRaw(JSON.stringify(SAMPLE_PRACTICE_IMPORTS[skill], null, 2)); setScanError(''); }}>
+            Mẫu {skillLabels[skill].replace('IELTS ', '')}{skill === 'READING' ? ' V2' : ''}</button>)}
         </div>
         <div className="portal-field"><label htmlFor="scan-text">JSON của đề thi</label>
-          <textarea id="scan-text" className="practice-json-input" rows={13} required spellCheck={false} value={raw}
-            onChange={(event) => { setRaw(event.target.value); setScanError(''); }} disabled={scanning} />
+          <textarea id="scan-text" className="practice-input practice-json-input" rows={9} spellCheck={false} value={raw}
+            onChange={(event) => { setRaw(event.target.value); setScanError(''); }} disabled={scanning || loadingFile} />
         </div>
+        <section className="practice-import-preview" aria-label="Xem trước đề">
+          <h3>Xem trước đề</h3>
+          {preview ? <>
+            <p><strong>{preview.title}</strong> <SkillBadge skill={preview.skill_type} /></p>
+            <dl>
+              <div><dt>Đoạn văn</dt><dd>{splitReadingParagraphs(preview.sections.map((section) => section.passage_md).filter(Boolean).join('\n\n')).length}</dd></div>
+              <div><dt>Câu hỏi</dt><dd>{previewQuestions.length}</dd></div>
+              <div><dt>Dẫn chứng</dt><dd>{previewQuestions.filter((question) => question.evidence_quote || question.evidence_paragraph ||
+                question.explanation_steps?.steps.some((step) => step.highlight_quote)).length}</dd></div>
+              <div><dt>Từ vựng</dt><dd>{preview.vocabulary?.length ?? 0}</dd></div>
+            </dl>
+          </> : <p>{validation ? 'Sửa lỗi JSON để xem trước đề.' : 'Tải lên hoặc dán JSON để xem trước đề.'}</p>}
+        </section>
+        {validation && !validation.success && <p className="practice-import-errors" role="status">{validation.errors.join('\n')}</p>}
         {scanError && <p role="alert" className="portal-form-error practice-import-errors">{scanError}</p>}
         <div className="portal-form-actions">
-          <button className="portal-btn portal-btn-ghost" type="button" disabled={scanning} onClick={() => setScanOpen(false)}>Hủy</button>
-          <button className="portal-btn portal-btn-primary" type="submit" disabled={scanning || !raw.trim()}>{scanning ? 'Đang nhập…' : 'Nhập và tạo đề nháp'}</button>
+          <button className="practice-button" type="button" disabled={scanning || loadingFile} onClick={() => setScanOpen(false)}>Hủy</button>
+          <button className="practice-button practice-primary" type="submit" disabled={scanning || loadingFile || !preview}>
+            {scanning ? 'Đang lưu…' : 'Lưu vào kho đề'}</button>
         </div>
-      </form>
+      </form> : <div className="portal-form practice-teacher">
+        <div className="portal-field"><label htmlFor="studio-prompt">System Prompt V2</label>
+          <textarea id="studio-prompt" className="practice-input practice-json-input" rows={10} readOnly value={ZLAB_LLM_SYSTEM_PROMPT_V2} />
+        </div>
+        <div className="practice-controls">
+          <button className="practice-button practice-primary" type="button" onClick={() => void copyPrompt()}>
+            <Copy size={16} aria-hidden="true" /> Sao chép System Prompt</button>
+          <span role="status">{copyStatus}</span>
+        </div>
+        <fieldset className="practice-studio-config" disabled>
+          <legend>Cấu hình API LLM</legend>
+          <label>API endpoint<input type="url" className="practice-input" placeholder="https://…" /></label>
+          <label>Model<input className="practice-input" placeholder="Tên model" /></label>
+          <label>API key<input type="password" className="practice-input" placeholder="Khóa API" /></label>
+        </fieldset>
+      </div>}
     </Modal>}
     {feedback && <Modal open onOpenChange={(open) => { if (!open && !feedbackPending) setFeedback(null); }} title="Bài nộp" description={feedback.quiz.title}>
       {!feedback.attempts.length ? <EmptyState title="Chưa có bài nộp" /> : feedback.attempts.map((attempt) => {

@@ -13,6 +13,8 @@ type QuizData = { quiz: PracticeQuiz; questions: PracticeQuestion[]; has_submitt
 type ReviewData = {
   quiz: PracticeQuiz & { audio_script?: string | null };
   questions: PracticeReviewQuestion[];
+  band_score?: PracticeResult['band_score'];
+  vocabulary?: PracticeResult['vocabulary'];
   latest_attempt: Omit<QuizAttempt, 'answers_json'>;
 };
 const library = '/student/quizzes';
@@ -67,17 +69,17 @@ function QuizWorkspace({ id, reviewing, attemptId }: { id: string; reviewing: bo
       attemptId: attempt.id, score: attempt.score, maxScore: attempt.max_score, review: data.questions,
       teacher_feedback: attempt.teacher_feedback, grading_status: attempt.grading_status,
       word_count: attempt.word_count, rubric_json: attempt.rubric_json, writing_text: attempt.writing_text,
-      audio_script: data.quiz.audio_script,
+      audio_script: data.quiz.audio_script, band_score: data.band_score, vocabulary: data.vocabulary,
     };
   }
 
   return <>
-    <Link className="portal-text-link practice-back" href={library}><ArrowLeft size={16} aria-hidden="true" /> Kho đề</Link>
+    {(!data || (!data.questions.length && !result)) && <Link className="portal-text-link practice-back" href={library}><ArrowLeft size={16} aria-hidden="true" /> Luyện đề IELTS</Link>}
     {loadError ? <EmptyState title="Chưa tải được đề" description={loadError} action={
       <button type="button" className="portal-btn portal-btn-secondary" onClick={() => { setLoadError(''); setReload((value) => value + 1); }}>Tải lại</button>
     } /> : !data ? <p role="status">Đang tải đề…</p> : !data.questions.length && !result ? <EmptyState title="Đề này chưa có câu hỏi" />
       : <PracticeRunner quiz={data.quiz} questions={data.questions} draftOwner={user.id} initialResult={result}
-        retryUrl={reviewing ? takeUrl : undefined}
+        backHref={library} backLabel="Luyện đề IELTS" retryUrl={reviewing ? takeUrl : undefined}
         latestReviewUrl={'has_submitted' in data && data.has_submitted ? `${takeUrl}?review=1` : undefined} />}
   </>;
 }

@@ -1,5 +1,7 @@
 'use client';
 
+import { Search } from 'lucide-react';
+import { fold } from '@/lib/public/editorial';
 import { useState, type ReactNode } from 'react';
 import type { PracticeSkillType } from '@/lib/types/zlab';
 
@@ -23,14 +25,21 @@ export function SkillFilter({ value, onChange }: { value: SkillFilterValue; onCh
 }
 
 export function FilteredTestCards({ entries, empty }: {
-  entries: { id: string; skill: PracticeSkillType; card: ReactNode }[]; empty: ReactNode;
+  entries: { id: string; skill: PracticeSkillType; searchText: string; card: ReactNode }[]; empty: ReactNode;
 }) {
   const [filter, setFilter] = useState<SkillFilterValue>('');
-  const visible = entries.filter((entry) => !filter || (entry.skill ?? 'GENERAL') === filter);
+  const [search, setSearch] = useState('');
+  const terms = fold(search.trim()).split(/\s+/);
+  const visible = entries.filter((entry) => (!filter || (entry.skill ?? 'GENERAL') === filter)
+    && terms.every((term) => fold(entry.searchText).includes(term)));
   return <>
+    <label className="practice-search practice-library-search"><Search size={19} aria-hidden="true" />
+      <input className="practice-input" type="search" aria-label="Tìm đề thi" placeholder="Tìm theo tên đề, mã đề hoặc độ khó…"
+        value={search} onChange={(event) => setSearch(event.target.value)} />
+    </label>
     <SkillFilter value={filter} onChange={setFilter} />
     {visible.length ? <div className="portal-test-grid">{visible.map((entry) =>
       <article className="portal-card portal-test-card" key={entry.id}>{entry.card}</article>)}</div>
-      : <p role="status" className="portal-muted">{empty}</p>}
+      : <p role="status" className="portal-muted">{search.trim() ? 'Không tìm thấy đề phù hợp.' : empty}</p>}
   </>;
 }

@@ -39,13 +39,19 @@ export async function POST(request: Request) {
          question_type, section_label, accepted_answers_json, evidence_id, evidence_paragraph, evidence_quote,
          explanation_steps_json)
         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
+      const existingQuestion = db.prepare('SELECT 1 FROM quiz_questions WHERE id = ?');
+      const importedIds = new Set(sections.flatMap((section) => section.questions.map((question) => question.id)));
       let offset = 0;
       for (const section of sections) {
         for (const question of section.questions) {
           const options = question.options ?? [];
           const correct = question.correct_option ?? (question.accepted_answers?.join('|') ?? '');
           const accepted = question.accepted_answers ? JSON.stringify(question.accepted_answers) : null;
-          insertQuestion.run(question.id, id, offset + question.order_index, question.question_text,
+          let questionId = question.id;
+          if (existingQuestion.get(questionId)) {
+            do { questionId = randomUUID(); } while (importedIds.has(questionId) || existingQuestion.get(questionId));
+          }
+          insertQuestion.run(questionId, id, offset + question.order_index, question.question_text,
             JSON.stringify(options), correct, question.explanation ?? null, question.points,
             question.question_type, section.label, accepted, question.evidence_id ?? null,
             question.evidence_paragraph ?? null, question.evidence_quote ?? null,
