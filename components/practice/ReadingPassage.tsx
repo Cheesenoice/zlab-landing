@@ -1,10 +1,12 @@
 'use client';
 
 import { Eraser, Eye, EyeOff, Highlighter, Lightbulb, Maximize2, Minimize2, Minus, Plus, X } from 'lucide-react';
-import { Fragment, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
 import { splitReadingParagraphs } from '@/lib/practice/passage';
 
 type Color = 'yellow' | 'green';
+type RailEdge = 'right' | 'left' | 'top' | 'bottom';
+const RAIL_STORAGE_KEY = 'zlab_reading_rail_v1';
 type Highlight = { start: number; end: number; color: Color };
 type Highlights = Record<number, Highlight[]>;
 type SelectionRange = { index: number; start: number; end: number };
@@ -129,13 +131,19 @@ export function ReadingPassage({
   const [showHighlights, setShowHighlights] = useState(true);
   const [canFullscreen, setCanFullscreen] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [railEdge, setRailEdge] = useState<RailEdge>('right');
+  const [railOffset, setRailOffset] = useState(14);
+  const [railDrag, setRailDrag] = useState<{ x: number; y: number; previewEdge: RailEdge } | null>(null);
   const [stroke, setStroke] = useState<{ start: WordPoint; current: WordPoint } | null>(null);
   const [eraser, setEraser] = useState<EraserTarget | null>(null);
   const [openHint, setOpenHint] = useState<{ hint: ReadingHint; rect: DOMRect } | null>(null);
 
   const pointerRef = useRef<PointerState | null>(null);
+  const sectionNode = useRef<HTMLElement>(null);
   const passageNode = useRef<HTMLDivElement>(null);
   const railNode = useRef<HTMLDivElement>(null);
+  const railDragRef = useRef<{ pointerId: number; startX: number; startY: number; dragging: boolean } | null>(null);
+  const suppressRailClick = useRef(false);
   const eraserNode = useRef<HTMLDivElement>(null);
   const hintPopover = useRef<HTMLDivElement>(null);
   const evidenceMark = useRef<HTMLElement>(null);
@@ -248,6 +256,94 @@ export function ReadingPassage({
       if (document.fullscreenElement) await document.exitFullscreen();
       else await document.documentElement.requestFullscreen();
     } catch { /* Fullscreen may be blocked by browser policy. */ }
+  }
+
+  useEffect(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(RAIL_STORAGE_KEY) ?? 'null') as { edge?: RailEdge; offset?: number } | null;
+      if (saved?.edge && ['right', 'left', 'top', 'bottom'].includes(saved.edge)) setRailEdge(saved.edge);
+      if (typeof saved?.offset === 'number' && Number.isFinite(saved.offset)) setRailOffset(Math.min(86, Math.max(12, saved.offset)));
+    } catch { /* Storage unavailable. */ }
+  }, []);
+
+  function visibleReadingBounds() {
+    const rect = sectionNode.current?.getBoundingClientRect();
+    const left = Math.max(0, rect?.left ?? 0);
+    const right = Math.min(window.innerWidth, rect?.right ?? window.innerWidth);
+    const top = Math.max(60, rect?.top ?? 60);
+    const bottom = Math.min(window.innerHeight, rect?.bottom ?? window.innerHeight);
+    return {
+      left,
+      right: Math.max(left + 120, right),
+      top,
+      bottom: Math.max(top + 120, bottom),
+    };
+  }
+
+  function nearestRailEdge(cx: number, cy: number, bounds: ReturnType<typeof visibleReadingBounds>): RailEdge {
+    const distances: [RailEdge, number][] = [
+      ['right', Math.abs(bounds.right - cx)],
+      ['left', Math.abs(cx - bounds.left)],
+      ['top', Math.abs(cy - bounds.top)],
+      ['bottom', Math.abs(bounds.bottom - cy)],
+    ];
+    distances.sort((a, b) => a[1] - b[1]);
+    return distances[0][0];
+  }
+
+  function clampRailOffset(edge: RailEdge, cx: number, cy: number, bounds: ReturnType<typeof visibleReadingBounds>) {
+    if (edge === 'left' || edge === 'right') {
+      const h = Math.max(1, bounds.bottom - bounds.top);
+      return Math.round(Math.min(86, Math.max(12, ((cy - bounds.top) / h) * 100)));
+    }
+    const w = Math.max(1, bounds.right - bounds.left);
+    return Math.round(Math.min(86, Math.max(12, ((cx - bounds.left) / w) * 100)));
+  }
+
+  function beginRailDrag(event: ReactPointerEvent<HTMLDivElement>) {
+    if (!event.isPrimary || (event.pointerType === 'mouse' && event.button !== 0)) return;
+    if (event.target instanceof Element && event.target.closest('.practice-color-swatches, .practice-font-popover')) return;
+    railDragRef.current = { pointerId: event.pointerId, startX: event.clientX, startY: event.clientY, dragging: false };
+  }
+
+  function moveRailDrag(event: ReactPointerEvent<HTMLDivElement>) {
+    const state = railDragRef.current;
+    if (!state || state.pointerId !== event.pointerId) return;
+    if (!state.dragging) {
+      if (Math.hypot(event.clientX - state.startX, event.clientY - state.startY) < 8) return;
+      state.dragging = true;
+      setPickerOpen(false);
+      setFontOpen(false);
+      try { railNode.current?.setPointerCapture(event.pointerId); } catch { /* Ignore capture error. */ }
+    }
+    event.preventDefault();
+    const bounds = visibleReadingBounds();
+    const x = Math.min(bounds.right - 26, Math.max(bounds.left + 26, event.clientX));
+    const y = Math.min(bounds.bottom - 26, Math.max(bounds.top + 26, event.clientY));
+    setRailDrag({ x, y, previewEdge: nearestRailEdge(x, y, bounds) });
+  }
+
+  function endRailDrag(event: ReactPointerEvent<HTMLDivElement>) {
+    const state = railDragRef.current;
+    if (!state || state.pointerId !== event.pointerId) return;
+    railDragRef.current = null;
+    if (!state.dragging) return;
+    try {
+      if (railNode.current?.hasPointerCapture(event.pointerId)) {
+        railNode.current.releasePointerCapture(event.pointerId);
+      }
+    } catch { /* Ignore release error. */ }
+    const bounds = visibleReadingBounds();
+    const x = Math.min(bounds.right - 26, Math.max(bounds.left + 26, event.clientX));
+    const y = Math.min(bounds.bottom - 26, Math.max(bounds.top + 26, event.clientY));
+    const nextEdge = nearestRailEdge(x, y, bounds);
+    const nextOffset = clampRailOffset(nextEdge, x, y, bounds);
+    setRailEdge(nextEdge);
+    setRailOffset(nextOffset);
+    setRailDrag(null);
+    suppressRailClick.current = true;
+    window.setTimeout(() => { suppressRailClick.current = false; }, 120);
+    try { localStorage.setItem(RAIL_STORAGE_KEY, JSON.stringify({ edge: nextEdge, offset: nextOffset })); } catch { /* Ignore storage error. */ }
   }
 
   function effectiveStartPoint(state: PointerState, current: WordPoint): WordPoint {
@@ -496,8 +592,32 @@ export function ReadingPassage({
     return nodes;
   }
 
-  return <section id="practice-reading" className="practice-pane practice-reading" aria-label="Bài đọc" tabIndex={0}>
-    <div className="practice-reading-rail" ref={railNode} role="group" aria-label="Công cụ bài đọc">
+  const effectiveRailEdge = railDrag?.previewEdge ?? railEdge;
+  const railStyle: CSSProperties = railDrag
+    ? { left: railDrag.x + 'px', top: railDrag.y + 'px', right: 'auto', bottom: 'auto' }
+    : { '--rail-offset': railOffset } as CSSProperties;
+
+  return <section id="practice-reading" ref={sectionNode} className="practice-pane practice-reading" aria-label="Bài đọc" tabIndex={0}>
+    <div
+      className="practice-reading-rail"
+      ref={railNode}
+      role="group"
+      aria-label="Công cụ bài đọc"
+      data-edge={effectiveRailEdge}
+      data-dragging={railDrag ? 'true' : undefined}
+      style={railStyle}
+      onPointerDown={beginRailDrag}
+      onPointerMove={moveRailDrag}
+      onPointerUp={endRailDrag}
+      onPointerCancel={endRailDrag}
+      onContextMenu={(event) => event.preventDefault()}
+      onClickCapture={(event) => {
+        if (suppressRailClick.current) {
+          event.stopPropagation();
+          event.preventDefault();
+        }
+      }}
+    >
       {hints && hints.length > 0 && onToggleHintMode && (
         <button
           className="practice-rail-button practice-hint-toggle"
