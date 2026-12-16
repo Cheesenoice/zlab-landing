@@ -509,9 +509,9 @@ export function PracticeRunner({ quiz, questions, initialResult, draftOwner, lat
   const dockStyle: CSSProperties = dragPos
     ? { left: dragPos.x + 'px', top: dragPos.y + 'px' }
     : effectiveDock === 'right'
-      ? { top: dockOffset + '%', right: 0 }
+      ? { top: dockOffset + 'svh', right: 0 }
       : effectiveDock === 'left'
-        ? { top: dockOffset + '%', left: 0 }
+        ? { top: dockOffset + 'svh', left: 0 }
         : effectiveDock === 'bottom'
           ? { left: dockOffset + '%', bottom: 0 }
           : { left: dockOffset + '%', top: 'calc(var(--practice-header-height, 56px) + env(safe-area-inset-top, 0px))' };
