@@ -457,7 +457,7 @@
 }
 .practice-passage p {
   max-width: 72ch;
-  margin: 0 auto 16px;
+  margin: 0 auto 1em;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   transition: opacity 180ms ease;
@@ -469,7 +469,17 @@
   border-radius: 0 10px 10px 0;
   background: var(--practice-surface);
 }
-.practice-paragraph-label { margin-right: 4px; padding: .15em .42em; color: var(--practice-blue); font-size: .82em; }
+.practice-paragraph-label {
+  display: inline-flex;
+  align-items: center;
+  min-height: 0;
+  margin-right: .3em;
+  padding: .15em .45em;
+  border-radius: .35em;
+  color: var(--practice-blue);
+  font-size: .82em;
+  line-height: 1.2;
+}
 .practice-reading mark { color: var(--practice-ink); box-decoration-break: clone; border-radius: 3px; padding-inline: 1px; cursor: pointer; }
 .practice-reading [data-color="yellow"]:is(mark, [aria-pressed="true"]) { background: var(--practice-yellow); color: var(--practice-ink); }
 .practice-reading mark[data-color="blue"] { background: var(--practice-tint); }
@@ -581,22 +591,22 @@
 
 .practice-note-template {
   display: grid;
-  gap: 12px;
-  padding: clamp(14px, 2.2vw, 20px);
+  gap: .75em;
+  padding: 1em;
   border: 1px solid var(--practice-line);
   border-radius: 12px;
   background: var(--practice-paper);
-  line-height: 1.85;
+  line-height: 1.7;
   font-size: var(--practice-question-size, 16px);
 }
 .practice-note-template h3 { font-size: 1.06em; text-align: center; color: var(--practice-ink); }
-.practice-note-template ul { display: grid; gap: 10px; margin: 0; padding-left: 18px; }
+.practice-note-template ul { display: grid; gap: .55em; margin: 0; padding-left: 1.2em; }
 .practice-note-template li { overflow-wrap: anywhere; }
 .practice-note-blank {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  margin-inline: 4px;
+  gap: .35em;
+  margin-inline: .25em;
   vertical-align: baseline;
 }
 .practice-note-blank > span {
@@ -614,14 +624,16 @@
 }
 .practice-note-blank .practice-input {
   display: inline-block;
-  width: clamp(112px, 18vw, 158px);
-  min-height: 34px;
-  padding: 3px 8px;
+  width: 9.5em;
+  height: 1.85em;
+  min-height: 1.85em;
+  padding: .1em .45em;
   border: 0;
   border-bottom: 2px solid var(--practice-blue);
-  border-radius: 6px 6px 0 0;
+  border-radius: .35em .35em 0 0;
   background: var(--practice-surface);
-  font-size: max(16px, 1rem);
+  font-size: 1em;
+  line-height: 1.2;
   font-weight: 600;
 }
 
@@ -765,13 +777,13 @@
   background: var(--practice-surface);
 }
 .practice-studio-config label { display: grid; gap: 5px; font-size: .84rem; font-weight: 600; }
-.practice-question-list { display: grid; gap: 12px; padding: clamp(10px, 2vw, 18px); font-size: var(--practice-question-size, 16px); }
-.practice-section-label { padding: 4px 2px 10px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.practice-question-list { display: grid; gap: .75em; padding: clamp(10px, 2vw, 18px); font-size: var(--practice-question-size, 16px); }
+.practice-section-label { padding: .25em .1em .6em; white-space: pre-wrap; overflow-wrap: anywhere; }
 .practice-section-label p { font-size: .92em; }
 .practice-question {
   display: grid;
-  gap: 12px;
-  padding: clamp(12px, 2vw, 18px);
+  gap: .7em;
+  padding: .9em;
   background: var(--practice-paper);
   border: 1px solid var(--practice-line);
   border-radius: 10px;
@@ -799,12 +811,12 @@
   position: relative;
   display: flex;
   align-items: center;
-  gap: 8px;
-  min-height: 44px;
-  padding: 8px 12px;
+  gap: .5em;
+  min-height: 2.4em;
+  padding: .45em .75em;
   border: 1px solid var(--practice-line);
   border-radius: 8px;
-  font-size: .86rem;
+  font-size: .95em;
   cursor: pointer;
 }
 .practice-truth-options .practice-choice { border-radius: 99px; }
@@ -933,7 +945,7 @@
     z-index: 20;
     display: flex;
     flex-direction: column;
-    height: 100dvh;
+    height: auto;
     overflow: hidden;
     background: var(--practice-surface);
   }
@@ -1085,7 +1097,7 @@
 
   .practice-reading-grid[data-dock="bottom"][data-mobile-open="true"] .practice-reading,
   .practice-reading-grid[data-dock="top"][data-mobile-open="true"] .practice-questions {
-    flex: 0 0 var(--mobile-split, 48%);
+    flex: 0 0 calc(var(--mobile-split-ratio, .48) * 100svh);
     min-height: 0;
   }
   .practice-reading-grid[data-dock="bottom"][data-mobile-open="true"] .practice-questions,

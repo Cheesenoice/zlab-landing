@@ -582,6 +582,7 @@ export function PracticeRunner({ quiz, questions, initialResult, draftOwner, lat
           style={reading ? {
             '--practice-split': split + '%',
             '--mobile-split': mobileSplit + '%',
+            '--mobile-split-ratio': String(mobileSplit / 100),
             '--practice-reading-size': fontSize + 'px',
             '--practice-question-size': Math.max(8, fontSize - 1) + 'px',
           } as CSSProperties : undefined}>

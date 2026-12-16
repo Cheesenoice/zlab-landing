@@ -9,6 +9,7 @@ const space=Space_Grotesk({weight:['600','700'],subsets:['latin'],variable:'--fo
 export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
+  maximumScale: 1,
   viewportFit: 'cover',
   interactiveWidget: 'resizes-content',
 };
