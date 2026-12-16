@@ -265,6 +265,7 @@ export function PracticeRunner({ quiz, questions, initialResult, draftOwner, lat
   const [reviewTab, setReviewTab] = useState<'explanation' | 'vocabulary'>('explanation');
   const [activeEvidence, setActiveEvidence] = useState<ReadingEvidence | null>(null);
   const [hintMode, setHintMode] = useState(false);
+  const [fontSize, setFontSize] = useState(17);
   const [flagged, setFlagged] = useState<string[]>([]);
   const [split, setSplit] = useState(52);
   const edgeHandle = useRef<HTMLButtonElement>(null);
@@ -352,8 +353,16 @@ export function PracticeRunner({ quiz, questions, initialResult, draftOwner, lat
       const saved = JSON.parse(localStorage.getItem(DOCK_STORAGE_KEY) ?? 'null') as { dock?: DockEdge; offset?: number } | null;
       if (saved?.dock && ['right', 'left', 'bottom', 'top'].includes(saved.dock)) setDock(saved.dock);
       if (typeof saved?.offset === 'number' && Number.isFinite(saved.offset)) setDockOffset(Math.min(82, Math.max(18, saved.offset)));
+      const savedSize = Number(localStorage.getItem('zlab_font_size_v1'));
+      if (Number.isInteger(savedSize) && savedSize >= 14 && savedSize <= 22) setFontSize(savedSize);
     } catch { /* Storage unavailable. */ }
   }, []);
+
+  function updateFontSize(nextSize: number) {
+    const clamped = Math.min(22, Math.max(14, nextSize));
+    setFontSize(clamped);
+    try { localStorage.setItem('zlab_font_size_v1', String(clamped)); } catch { /* Storage unavailable. */ }
+  }
 
   useEffect(() => {
     if (!reading || (startedAt === null && !result) || typeof window === 'undefined' || !window.matchMedia('(max-width: 900px)').matches) return;
@@ -583,11 +592,17 @@ export function PracticeRunner({ quiz, questions, initialResult, draftOwner, lat
         <div ref={workspace} className={reading ? 'practice-workspace practice-reading-grid' : 'practice-workspace'}
           data-dock={reading ? dock : undefined}
           data-mobile-open={reading ? (drawerOpen ? 'true' : 'false') : undefined}
-          style={reading ? { '--practice-split': split + '%', '--mobile-split': mobileSplit + '%' } as CSSProperties : undefined}>
+          style={reading ? {
+            '--practice-split': split + '%',
+            '--mobile-split': mobileSplit + '%',
+            '--practice-reading-size': fontSize + 'px',
+            '--practice-question-size': Math.max(13, fontSize - 1) + 'px',
+          } as CSSProperties : undefined}>
           {reading && <>
             <ReadingPassage key={quiz.id} quizId={quiz.id} passage={quiz.passage_md} activeEvidence={activeEvidence}
               onClearEvidence={() => setActiveEvidence(null)} hints={readingHints} hintMode={hintMode}
-              onToggleHintMode={() => setHintMode((value) => !value)} reviewMode={Boolean(result)} />
+              onToggleHintMode={() => setHintMode((value) => !value)} reviewMode={Boolean(result)}
+              fontSize={fontSize} onFontSizeChange={updateFontSize} />
             <div className="practice-resizer" role="separator" aria-label="Đổi chiều rộng bài đọc" aria-orientation="vertical"
               aria-controls="practice-reading" aria-valuemin={35} aria-valuemax={65} aria-valuenow={Math.round(split)} tabIndex={0}
               onPointerDown={(event) => { if (event.button === 0) event.currentTarget.setPointerCapture(event.pointerId); }}

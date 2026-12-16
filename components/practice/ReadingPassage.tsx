@@ -1,6 +1,6 @@
 'use client';
 
-import { Eraser, Highlighter, Lightbulb, X } from 'lucide-react';
+import { Eraser, Highlighter, Lightbulb, Minus, Plus, X } from 'lucide-react';
 import { Fragment, useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
 import { splitReadingParagraphs } from '@/lib/practice/passage';
 
@@ -108,7 +108,7 @@ function readWordElement(target: EventTarget | null): WordPoint | null {
 }
 
 export function ReadingPassage({
-  quizId, passage, activeEvidence, onClearEvidence, hints, hintMode, onToggleHintMode, reviewMode,
+  quizId, passage, activeEvidence, onClearEvidence, hints, hintMode, onToggleHintMode, reviewMode, fontSize = 17, onFontSizeChange,
 }: {
   quizId: string;
   passage: string | null;
@@ -118,11 +118,14 @@ export function ReadingPassage({
   hintMode?: boolean;
   onToggleHintMode?: () => void;
   reviewMode?: boolean;
+  fontSize?: number;
+  onFontSizeChange?: (nextSize: number) => void;
 }) {
   const storageKey = 'zlab_highlights_' + quizId;
   const [stored, setStored] = useState<{ key: string; highlights: Highlights }>();
   const [brushColor, setBrushColor] = useState<Color>('yellow');
   const [pickerOpen, setPickerOpen] = useState(false);
+  const [fontOpen, setFontOpen] = useState(false);
   const [stroke, setStroke] = useState<{ start: WordPoint; current: WordPoint } | null>(null);
   const [eraser, setEraser] = useState<EraserTarget | null>(null);
   const [openHint, setOpenHint] = useState<{ hint: ReadingHint; rect: DOMRect } | null>(null);
@@ -184,7 +187,10 @@ export function ReadingPassage({
   useEffect(() => {
     function onPointerDownOutside(event: globalThis.PointerEvent) {
       if (!(event.target instanceof Node)) return;
-      if (pickerOpen && railNode.current && !railNode.current.contains(event.target)) setPickerOpen(false);
+      if ((pickerOpen || fontOpen) && railNode.current && !railNode.current.contains(event.target)) {
+        setPickerOpen(false);
+        setFontOpen(false);
+      }
       if (eraser && eraserNode.current && !eraserNode.current.contains(event.target)) setEraser(null);
       if (hintPopover.current && !hintPopover.current.contains(event.target) &&
         !(event.target instanceof Element && event.target.closest('.practice-hint-badge'))) {
@@ -200,6 +206,7 @@ export function ReadingPassage({
         setOpenHint(null);
         setEraser(null);
         setPickerOpen(false);
+        setFontOpen(false);
       }
     }
     document.addEventListener('pointerdown', onPointerDownOutside, true);
@@ -212,7 +219,7 @@ export function ReadingPassage({
       window.removeEventListener('scroll', onScrollOrResize, true);
       window.removeEventListener('resize', onScrollOrResize);
     };
-  }, [eraser, pickerOpen]);
+  }, [eraser, fontOpen, pickerOpen]);
 
   useEffect(() => {
     if (evidence) evidenceMark.current?.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'nearest' });
@@ -482,7 +489,7 @@ export function ReadingPassage({
           aria-expanded={pickerOpen}
           aria-label="Chọn màu highlight"
           title="Chọn màu highlight"
-          onClick={() => setPickerOpen((open) => !open)}
+          onClick={() => { setPickerOpen((open) => !open); setFontOpen(false); }}
         >
           <Highlighter size={18} aria-hidden="true" />
         </button>
@@ -507,6 +514,41 @@ export function ReadingPassage({
           </div>
         )}
       </div>
+      {onFontSizeChange && (
+        <div className="practice-rail-picker">
+          <button
+            className="practice-rail-button practice-font-btn"
+            type="button"
+            aria-expanded={fontOpen}
+            aria-label="Cỡ chữ"
+            title="Cỡ chữ"
+            onClick={() => { setFontOpen((open) => !open); setPickerOpen(false); }}
+          >
+            <span aria-hidden="true">A</span>
+          </button>
+          {fontOpen && (
+            <div className="practice-font-popover" role="group" aria-label="Điều chỉnh cỡ chữ">
+              <button
+                type="button"
+                aria-label="Giảm cỡ chữ"
+                disabled={fontSize <= 14}
+                onClick={() => onFontSizeChange(fontSize - 1)}
+              >
+                <Minus size={15} aria-hidden="true" />
+              </button>
+              <span className="practice-font-value">{fontSize}px</span>
+              <button
+                type="button"
+                aria-label="Tăng cỡ chữ"
+                disabled={fontSize >= 22}
+                onClick={() => onFontSizeChange(fontSize + 1)}
+              >
+                <Plus size={15} aria-hidden="true" />
+              </button>
+            </div>
+          )}
+        </div>
+      )}
     </div>
 
     {evidence && activeEvidence && (
@@ -530,7 +572,6 @@ export function ReadingPassage({
         onPointerUp={handlePointerUp}
         onPointerCancel={handlePointerCancel}
         onContextMenu={(event) => event.preventDefault()}
-        style={{ '--practice-reading-size': '17px' } as CSSProperties}
       >
         {paragraphs.length ? paragraphs.map(({ label, tokens }, index) => (
           <p key={index} data-has-evidence={evidence?.index === index ? 'true' : undefined}>

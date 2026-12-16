@@ -325,6 +325,47 @@
 .practice-color-swatch[data-color="yellow"] { background: var(--practice-yellow); }
 .practice-color-swatch[data-color="blue"] { background: var(--practice-tint); border-color: var(--practice-blue); }
 .practice-color-swatch[aria-pressed="true"] { outline: 2px solid var(--practice-ink); outline-offset: 1px; }
+.practice-font-btn {
+  font-family: var(--font-mark), "Space Grotesk", sans-serif;
+  font-size: 1rem;
+  font-weight: 800;
+}
+.practice-font-popover {
+  position: absolute;
+  right: 46px;
+  top: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 7px;
+  border: 1px solid var(--practice-line);
+  border-radius: 10px;
+  background: var(--practice-paper);
+  box-shadow: 0 8px 20px rgba(24, 42, 67, .16);
+  white-space: nowrap;
+}
+.practice-font-popover button {
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid var(--practice-line);
+  border-radius: 7px;
+  background: var(--practice-surface);
+  color: var(--practice-ink);
+  cursor: pointer;
+}
+.practice-font-popover button:hover:not(:disabled) { border-color: var(--practice-blue); color: var(--practice-blue); }
+.practice-font-popover button:disabled { opacity: .45; cursor: not-allowed; }
+.practice-font-value {
+  min-width: 36px;
+  text-align: center;
+  font-family: var(--font-mark), "Space Grotesk", sans-serif;
+  font-size: .78rem;
+  font-weight: 700;
+  color: var(--practice-ink);
+}
 .practice-evidence-banner {
   position: absolute;
   top: 10px;
@@ -546,7 +587,7 @@
   border-radius: 12px;
   background: var(--practice-paper);
   line-height: 1.85;
-  font-size: .94rem;
+  font-size: var(--practice-question-size, 16px);
 }
 .practice-note-template h3 { font-size: 1rem; text-align: center; color: var(--practice-ink); }
 .practice-note-template ul { display: grid; gap: 10px; margin: 0; padding-left: 18px; }
@@ -724,9 +765,9 @@
   background: var(--practice-surface);
 }
 .practice-studio-config label { display: grid; gap: 5px; font-size: .84rem; font-weight: 600; }
-.practice-question-list { display: grid; gap: 12px; padding: clamp(10px, 2vw, 18px); }
+.practice-question-list { display: grid; gap: 12px; padding: clamp(10px, 2vw, 18px); font-size: var(--practice-question-size, 16px); }
 .practice-section-label { padding: 4px 2px 10px; white-space: pre-wrap; overflow-wrap: anywhere; }
-.practice-section-label p { font-size: .87rem; }
+.practice-section-label p { font-size: .92em; }
 .practice-question {
   display: grid;
   gap: 12px;
@@ -739,7 +780,7 @@
 }
 .practice-reading-grid .practice-question { scroll-margin-block-start: 10px; }
 .practice-question-title { display: flex; align-items: flex-start; gap: 9px; }
-.practice-question-title h3 { flex: 1; min-width: 0; white-space: pre-wrap; }
+.practice-question-title h3 { flex: 1; min-width: 0; white-space: pre-wrap; font-size: var(--practice-question-size, 16px); }
 .practice-question-title > .practice-badge { flex: none; }
 .practice-question-number {
   display: grid;
