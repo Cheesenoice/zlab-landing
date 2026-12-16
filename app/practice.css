@@ -281,9 +281,10 @@
   padding: 0;
   border: 1px solid var(--practice-line);
   border-radius: 10px;
-  background: var(--practice-paper);
+  background: rgba(255, 254, 249, .92);
+  backdrop-filter: blur(6px);
   color: var(--practice-ink);
-  box-shadow: 0 4px 12px rgba(24, 42, 67, .1);
+  box-shadow: 0 4px 12px rgba(24, 42, 67, .12);
   cursor: pointer;
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
@@ -403,7 +404,7 @@
   cursor: pointer;
 }
 .practice-passage {
-  padding: clamp(14px, 3vw, 26px) 54px clamp(20px, 3vw, 32px) clamp(14px, 3vw, 26px);
+  padding: clamp(14px, 3vw, 26px);
   font-size: var(--practice-reading-size, 17px);
   line-height: 1.8;
   background: var(--practice-paper);
@@ -889,7 +890,7 @@
     border: 0;
   }
   .practice-reading-grid .practice-pane-bar { position: sticky; top: 0; z-index: 12; border-radius: 0; }
-  .practice-passage { font-size: var(--practice-reading-size, 17px); padding: 14px 52px 48px 14px; }
+  .practice-passage { font-size: var(--practice-reading-size, 17px); padding: 16px 14px 48px; }
 
   .practice-dock-button {
     display: inline-flex;
@@ -985,9 +986,11 @@
     overscroll-behavior: contain;
     -webkit-overflow-scrolling: touch;
     transform: translate3d(100%, 0, 0);
+    opacity: 0;
+    visibility: hidden;
     pointer-events: none;
     will-change: transform;
-    transition: transform 220ms cubic-bezier(.22, 1, .36, 1);
+    transition: none;
   }
   .practice-reading-grid[data-dock="left"] .practice-side-window {
     right: auto;
@@ -999,7 +1002,10 @@
   }
   .practice-reading-grid .practice-side-window[data-open="true"] {
     transform: translate3d(0, 0, 0);
+    opacity: 1;
+    visibility: visible;
     pointer-events: auto;
+    transition: transform 220ms cubic-bezier(.22, 1, .36, 1), opacity 150ms ease;
   }
 
   .practice-reading-grid[data-dock="bottom"][data-mobile-open="true"] .practice-reading,
@@ -1024,6 +1030,9 @@
     border-radius: 0;
     border: 0;
     transform: none;
+    opacity: 1;
+    visibility: visible;
+    transition: none;
     pointer-events: auto;
     z-index: 2;
     overflow-y: auto;
