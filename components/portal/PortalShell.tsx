@@ -30,13 +30,13 @@ const navigation = {
     { href: '/teacher/quizzes', label: 'Kho đề & Luyện thi', icon: ClipboardList },
   ],
   STUDENT: [
-    { href: '/student', label: 'Góc học viên', mobileLabel: 'Tổng quan', icon: House },
-    { href: '/student/classes', label: 'Lớp & Tài liệu', mobileLabel: 'Lớp học', icon: BookOpen },
-    { href: '/student/assignments', label: 'Bài tập lớp', mobileLabel: 'Bài tập', icon: NotebookPen },
-    { href: '/student/quizzes', label: 'Luyện đề IELTS', mobileLabel: 'Luyện đề', icon: ClipboardList },
-    { href: '/student/reports', label: 'Điểm danh & Báo cáo', mobileLabel: 'Báo cáo', icon: ChartNoAxesColumn },
+    { href: '/student', label: 'Góc học viên', icon: House },
+    { href: '/student/classes', label: 'Lớp & Tài liệu', icon: BookOpen },
+    { href: '/student/assignments', label: 'Bài tập lớp', icon: NotebookPen },
+    { href: '/student/quizzes', label: 'Luyện đề IELTS', icon: ClipboardList },
+    { href: '/student/reports', label: 'Điểm danh & Báo cáo', icon: ChartNoAxesColumn },
   ],
-} satisfies Record<UserRole, { href: string; label: string; mobileLabel?: string; icon: typeof House }[]>;
+} satisfies Record<UserRole, { href: string; label: string; icon: typeof House }[]>;
 
 export function PortalShell({ children, user, section }: { children: ReactNode; user: SessionUser; section: UserRole }) {
   const pathname = usePathname();
@@ -90,43 +90,6 @@ export function PortalShell({ children, user, section }: { children: ReactNode; 
           <House size={19} aria-hidden="true" /><span>Trang chủ ZLAB</span>
         </Link>
       </nav>
-    );
-  }
-
-  if (section === 'STUDENT') {
-    return (
-      <div className="portal-shell portal-student-shell" data-section="STUDENT">
-        <a href="#portal-main" className="skip">Đến nội dung</a>
-        <header className="portal-topbar portal-student-topbar">
-          <div className="portal-student-topbar-inner">
-            <Link href={home} className="portal-brand" aria-label="ZLAB">
-              <img src="/assets/logo.avif" alt="" /><span>ZLAB</span>
-            </Link>
-            <nav className="portal-student-nav" aria-label="Điều hướng học viên">
-              {navigation.STUDENT.map(({ href, mobileLabel, icon: Icon }) => (
-                <Link key={href} href={href} aria-current={activeLink(href) ? 'page' : undefined}>
-                  <Icon size={17} aria-hidden="true" /><span>{mobileLabel ?? href}</span>
-                </Link>
-              ))}
-            </nav>
-            <div className="portal-student-actions">
-              <div className="portal-account"><strong>{user.full_name}</strong><StatusBadge status={user.role} /></div>
-              <button type="button" className="portal-button portal-button-quiet portal-logout" onClick={logout} disabled={pending} aria-label="Đăng xuất">
-                <LogOut size={17} aria-hidden="true" /><span>{pending ? 'Đang đăng xuất…' : 'Đăng xuất'}</span>
-              </button>
-            </div>
-          </div>
-        </header>
-        <main id="portal-main" className="portal-main" tabIndex={-1}>{children}</main>
-        <nav className="portal-bottom-nav" aria-label="Điều hướng nhanh">
-          {navigation.STUDENT.map(({ href, mobileLabel, icon: Icon }) => (
-            <Link key={href} href={href} aria-current={activeLink(href) ? 'page' : undefined}>
-              <Icon size={20} aria-hidden="true" /><span>{mobileLabel}</span>
-            </Link>
-          ))}
-        </nav>
-        <Toast message={error} tone="error" onDismiss={clearError} />
-      </div>
     );
   }
 

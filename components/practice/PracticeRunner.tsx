@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { ArrowLeft, ArrowRight, BookOpen, ChevronLeft, ChevronRight, ClipboardList, Clock3, Crosshair, Flag, Headphones, MoveHorizontal, PencilLine, RotateCcw, Search, Send, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, BookOpen, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, ClipboardList, Clock3, Crosshair, Flag, GripHorizontal, Headphones, MoveHorizontal, PanelRight, PencilLine, RotateCcw, Rows2, Search, Send, X } from 'lucide-react';
 import { Fragment, useCallback, useEffect, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from 'react';
 import { Modal } from '@/components/portal/Modal';
 import { countWords, isBlankQuestion, readWritingRubric, writingCriteria } from '@/lib/practice/grading';
@@ -223,6 +223,25 @@ function NoteTemplate({ template, sections, blank }: {
   return <div className="practice-note-template">{blocks}</div>;
 }
 
+type DockEdge = 'right' | 'left' | 'bottom' | 'top';
+const DOCK_STORAGE_KEY = 'zlab_mobile_dock_v1';
+
+function nearestDockEdge(cx: number, cy: number): DockEdge {
+  const topSafe = 58;
+  const distances: [DockEdge, number][] = [
+    ['right', window.innerWidth - cx],
+    ['left', cx],
+    ['bottom', window.innerHeight - cy],
+    ['top', Math.max(0, cy - topSafe)],
+  ];
+  distances.sort((a, b) => a[1] - b[1]);
+  return distances[0][0];
+}
+
+function clampDockOffset(edge: DockEdge, cx: number, cy: number) {
+  if (edge === 'left' || edge === 'right') return Math.round(Math.min(82, Math.max(20, (cy / window.innerHeight) * 100)));
+  return Math.round(Math.min(82, Math.max(18, (cx / window.innerWidth) * 100)));
+}
 export function PracticeRunner({ quiz, questions, initialResult, draftOwner, latestReviewUrl, retryUrl, backHref, backLabel }: Props) {
   const reading = quiz.skill_type === 'READING';
   const listening = quiz.skill_type === 'LISTENING';
@@ -238,6 +257,10 @@ export function PracticeRunner({ quiz, questions, initialResult, draftOwner, lat
   const [confirm, setConfirm] = useState(false);
   const [error, setError] = useState('');
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [dock, setDock] = useState<DockEdge>('right');
+  const [dockOffset, setDockOffset] = useState(50);
+  const [mobileSplit, setMobileSplit] = useState(48);
+  const [dragPos, setDragPos] = useState<{ x: number; y: number; previewDock: DockEdge } | null>(null);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [reviewTab, setReviewTab] = useState<'explanation' | 'vocabulary'>('explanation');
   const [activeEvidence, setActiveEvidence] = useState<ReadingEvidence | null>(null);
@@ -249,6 +272,8 @@ export function PracticeRunner({ quiz, questions, initialResult, draftOwner, lat
   const sheetButton = useRef<HTMLButtonElement>(null);
   const workspace = useRef<HTMLDivElement>(null);
   const gesture = useRef<{ pointer: number; x: number; y: number } | null>(null);
+  const dockDrag = useRef<{ pointer: number; startX: number; startY: number; dragging: boolean; timer: number | null } | null>(null);
+  const suppressDockClick = useRef(false);
   const [activeQuestion, setActiveQuestion] = useState<string>();
   const questionNodes = useRef(new Map<string, HTMLElement>());
   const submitting = useRef(false);
@@ -324,11 +349,32 @@ export function PracticeRunner({ quiz, questions, initialResult, draftOwner, lat
   }, [result]);
 
   useEffect(() => {
-    if (!drawerOpen || typeof window === 'undefined' || !window.matchMedia('(max-width: 900px)').matches) return;
-    const previous = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    return () => { document.body.style.overflow = previous; };
-  }, [drawerOpen]);
+    try {
+      const saved = JSON.parse(localStorage.getItem(DOCK_STORAGE_KEY) ?? 'null') as { dock?: DockEdge; offset?: number } | null;
+      if (saved?.dock && ['right', 'left', 'bottom', 'top'].includes(saved.dock)) setDock(saved.dock);
+      if (typeof saved?.offset === 'number' && Number.isFinite(saved.offset)) setDockOffset(Math.min(82, Math.max(18, saved.offset)));
+    } catch { /* Storage unavailable. */ }
+  }, []);
+
+  useEffect(() => {
+    if (!reading || (startedAt === null && !result) || typeof window === 'undefined' || !window.matchMedia('(max-width: 900px)').matches) return;
+    const html = document.documentElement;
+    const body = document.body;
+    const prevHtmlOverflow = html.style.overflow;
+    const prevBodyOverflow = body.style.overflow;
+    const prevHtmlOverscroll = html.style.overscrollBehavior;
+    const prevBodyOverscroll = body.style.overscrollBehavior;
+    html.style.overflow = 'hidden';
+    body.style.overflow = 'hidden';
+    html.style.overscrollBehavior = 'none';
+    body.style.overscrollBehavior = 'none';
+    return () => {
+      html.style.overflow = prevHtmlOverflow;
+      body.style.overflow = prevBodyOverflow;
+      html.style.overscrollBehavior = prevHtmlOverscroll;
+      body.style.overscrollBehavior = prevBodyOverscroll;
+    };
+  }, [reading, result, startedAt]);
 
   function start() {
     if (writing) {
@@ -366,6 +412,70 @@ export function PracticeRunner({ quiz, questions, initialResult, draftOwner, lat
     if (restoreFocus) requestAnimationFrame(() => edgeHandle.current?.focus({ preventScroll: true }));
   }
 
+  function beginDockDrag(event: PointerEvent<HTMLButtonElement>) {
+    if (!event.isPrimary || (event.pointerType === 'mouse' && event.button !== 0)) return;
+    const target = event.currentTarget;
+    const pointer = event.pointerId;
+    const startX = event.clientX;
+    const startY = event.clientY;
+    const timer = window.setTimeout(() => {
+      const current = dockDrag.current;
+      if (!current || current.pointer !== pointer) return;
+      current.dragging = true;
+      try { target.setPointerCapture(pointer); } catch { /* Ignore capture error. */ }
+      try { navigator.vibrate?.(12); } catch { /* Vibrate unsupported. */ }
+      setDragPos({
+        x: Math.min(window.innerWidth - 64, Math.max(64, startX)),
+        y: Math.min(window.innerHeight - 28, Math.max(82, startY)),
+        previewDock: nearestDockEdge(startX, startY),
+      });
+    }, 200);
+    dockDrag.current = { pointer, startX, startY, dragging: false, timer };
+  }
+
+  function moveDockDrag(event: PointerEvent<HTMLButtonElement>) {
+    const current = dockDrag.current;
+    if (!current || current.pointer !== event.pointerId) return;
+    if (!current.dragging) {
+      if (Math.hypot(event.clientX - current.startX, event.clientY - current.startY) > 10) {
+        if (current.timer !== null) window.clearTimeout(current.timer);
+        dockDrag.current = null;
+      }
+      return;
+    }
+    event.preventDefault();
+    const x = Math.min(window.innerWidth - 64, Math.max(64, event.clientX));
+    const y = Math.min(window.innerHeight - 28, Math.max(82, event.clientY));
+    setDragPos({ x, y, previewDock: nearestDockEdge(event.clientX, event.clientY) });
+  }
+
+  function endDockDrag(event: PointerEvent<HTMLButtonElement>) {
+    const current = dockDrag.current;
+    if (!current || current.pointer !== event.pointerId) return;
+    if (current.timer !== null) window.clearTimeout(current.timer);
+    dockDrag.current = null;
+    if (!current.dragging) return;
+    try {
+      if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+        event.currentTarget.releasePointerCapture(event.pointerId);
+      }
+    } catch { /* Ignore release error. */ }
+    const nextDock = nearestDockEdge(event.clientX, event.clientY);
+    const nextOffset = clampDockOffset(nextDock, event.clientX, event.clientY);
+    setDock(nextDock);
+    setDockOffset(nextOffset);
+    setDragPos(null);
+    suppressDockClick.current = true;
+    window.setTimeout(() => { suppressDockClick.current = false; }, 120);
+    try { localStorage.setItem(DOCK_STORAGE_KEY, JSON.stringify({ dock: nextDock, offset: nextOffset })); } catch { /* Ignore storage error. */ }
+  }
+
+  function switchMobileDock(nextDock: DockEdge) {
+    setDock(nextDock);
+    setDockOffset(50);
+    try { localStorage.setItem(DOCK_STORAGE_KEY, JSON.stringify({ dock: nextDock, offset: 50 })); } catch { /* Ignore storage error. */ }
+  }
+
   function beginGesture(event: PointerEvent<HTMLElement>) {
     if (!event.isPrimary || event.button !== 0) return;
     gesture.current = { pointer: event.pointerId, x: event.clientX, y: event.clientY };
@@ -377,7 +487,11 @@ export function PracticeRunner({ quiz, questions, initialResult, draftOwner, lat
     if (!start || start.pointer !== event.pointerId) return;
     const dx = event.clientX - start.x;
     const dy = event.clientY - start.y;
-    if ((opening ? -dx : dx) < 38 || Math.abs(dx) < 1.4 * Math.abs(dy)) return;
+    const threshold = 38;
+    const horizontalOk = dock === 'left'
+      ? (opening ? dx > threshold : -dx > threshold)
+      : (opening ? -dx > threshold : dx > threshold);
+    if (!horizontalOk || Math.abs(dx) < 1.4 * Math.abs(dy)) return;
     event.preventDefault();
     if (opening) openDrawer();
     else closeDrawer();
@@ -386,6 +500,11 @@ export function PracticeRunner({ quiz, questions, initialResult, draftOwner, lat
   function resizeAt(x: number) {
     const bounds = workspace.current?.getBoundingClientRect();
     if (bounds?.width) setSplit(Math.min(65, Math.max(35, (x - bounds.left) / bounds.width * 100)));
+  }
+
+  function resizeMobileAt(y: number) {
+    const bounds = workspace.current?.getBoundingClientRect();
+    if (bounds?.height) setMobileSplit(Math.min(72, Math.max(28, (y - bounds.top) / bounds.height * 100)));
   }
 
   function goToQuestion(id: string) {
@@ -404,13 +523,13 @@ export function PracticeRunner({ quiz, questions, initialResult, draftOwner, lat
 
   function locateAnswer(question: PracticeReviewQuestion, number: number) {
     setActiveQuestion(question.id);
-    closeDrawer(false);
+    if (dock === 'left' || dock === 'right') closeDrawer(false);
     setActiveEvidence({
       questionOrder: number,
       quote: question.evidence_quote || question.explanation_steps?.steps.find((step) => step.highlight_quote)?.highlight_quote,
       paragraph: question.evidence_paragraph,
     });
-    if (window.matchMedia('(max-width: 900px)').matches) {
+    if (window.matchMedia('(max-width: 900px)').matches && (dock === 'left' || dock === 'right')) {
       requestAnimationFrame(() => document.getElementById('practice-reading')?.focus({ preventScroll: true }));
     }
   }
@@ -430,6 +549,17 @@ export function PracticeRunner({ quiz, questions, initialResult, draftOwner, lat
       }];
     })
     : [];
+  const isVerticalSplit = dock === 'top' || dock === 'bottom';
+  const effectiveDock = dragPos?.previewDock ?? dock;
+  const dockStyle: CSSProperties = dragPos
+    ? { left: dragPos.x + 'px', top: dragPos.y + 'px' }
+    : effectiveDock === 'right'
+      ? { top: dockOffset + '%', right: 0 }
+      : effectiveDock === 'left'
+        ? { top: dockOffset + '%', left: 0 }
+        : effectiveDock === 'bottom'
+          ? { left: dockOffset + '%', bottom: 0 }
+          : { left: dockOffset + '%', top: 'calc(var(--practice-header-height, 56px) + env(safe-area-inset-top, 0px))' };
   const active = startedAt !== null || Boolean(result);
   const time = [Math.floor(seconds / 60), seconds % 60].map((part) => String(part).padStart(2, '0')).join(':');
   return <section className="practice-runner" data-active={active} data-reading={reading} data-listening={listening && active} aria-label="Làm bài">
@@ -492,7 +622,9 @@ export function PracticeRunner({ quiz, questions, initialResult, draftOwner, lat
         </section>
       </div> : <>
         <div ref={workspace} className={reading ? 'practice-workspace practice-reading-grid' : 'practice-workspace'}
-          style={reading ? { '--practice-split': split + '%' } as CSSProperties : undefined}>
+          data-dock={reading ? dock : undefined}
+          data-mobile-open={reading ? (drawerOpen ? 'true' : 'false') : undefined}
+          style={reading ? { '--practice-split': split + '%', '--mobile-split': mobileSplit + '%' } as CSSProperties : undefined}>
           {reading && <>
             <ReadingPassage key={quiz.id} quizId={quiz.id} passage={quiz.passage_md} activeEvidence={activeEvidence}
               onClearEvidence={() => setActiveEvidence(null)} hints={readingHints} hintMode={hintMode}
@@ -507,27 +639,54 @@ export function PracticeRunner({ quiz, questions, initialResult, draftOwner, lat
                 event.preventDefault();
                 setSplit(Math.min(65, Math.max(35, values[event.key])));
               }}><MoveHorizontal size={16} aria-hidden="true" /></div>
-            <div className="practice-edge-zone" hidden={drawerOpen}
+            {isVerticalSplit && drawerOpen && (
+              <div className="practice-mobile-splitter" role="separator" aria-label="Kéo đổi chiều cao bài đọc và câu hỏi"
+                aria-orientation="horizontal" aria-valuemin={28} aria-valuemax={72} aria-valuenow={Math.round(mobileSplit)} tabIndex={0}
+                onPointerDown={(event) => { if (event.button === 0) event.currentTarget.setPointerCapture(event.pointerId); }}
+                onPointerMove={(event) => { if (event.currentTarget.hasPointerCapture(event.pointerId)) resizeMobileAt(event.clientY); }}>
+                <GripHorizontal size={18} aria-hidden="true" />
+              </div>
+            )}
+            {!isVerticalSplit && <div className="practice-edge-zone" hidden={drawerOpen}
               onPointerDown={beginGesture}
-              onPointerUp={(event) => finishGesture(event, true)} onPointerCancel={() => { gesture.current = null; }} />
-            <button type="button" className="practice-edge-handle" ref={edgeHandle} aria-controls="practice-questions"
-              aria-expanded={drawerOpen} aria-hidden={drawerOpen} data-hidden={drawerOpen ? 'true' : undefined}
-              tabIndex={drawerOpen ? -1 : 0} onClick={openDrawer}>
-              <ChevronLeft size={17} aria-hidden="true" /><span>{result ? 'Giải thích' : 'Câu hỏi'}</span>
+              onPointerUp={(event) => finishGesture(event, true)} onPointerCancel={() => { gesture.current = null; }} />}
+            <button type="button" className="practice-dock-button" ref={edgeHandle} aria-controls="practice-questions"
+              aria-expanded={drawerOpen} aria-hidden={drawerOpen && !dragPos}
+              data-dock={effectiveDock} data-dragging={dragPos ? 'true' : undefined}
+              data-hidden={drawerOpen && !dragPos ? 'true' : undefined}
+              style={dockStyle}
+              tabIndex={drawerOpen ? -1 : 0}
+              onPointerDown={beginDockDrag}
+              onPointerMove={moveDockDrag}
+              onPointerUp={endDockDrag}
+              onPointerCancel={endDockDrag}
+              onContextMenu={(event) => event.preventDefault()}
+              onClick={() => { if (!suppressDockClick.current) openDrawer(); }}>
+              {effectiveDock === 'right' && <ChevronLeft size={17} aria-hidden="true" />}
+              {effectiveDock === 'bottom' && <ChevronUp size={17} aria-hidden="true" />}
+              {effectiveDock === 'top' && <ChevronDown size={17} aria-hidden="true" />}
+              <span>{result ? 'Giải thích' : 'Câu hỏi'}</span>
               {!result && <strong>{answered}/{questions.length}</strong>}
+              {effectiveDock === 'left' && <ChevronRight size={17} aria-hidden="true" />}
             </button>
-            {drawerOpen && <div className="practice-drawer-backdrop" onClick={() => closeDrawer()} />}
+            {drawerOpen && !isVerticalSplit && <div className="practice-drawer-backdrop" onClick={() => closeDrawer()} />}
           </>}
           <section id="practice-questions" className={'practice-pane practice-questions' + (reading ? ' practice-side-window' : '')}
-            data-open={drawerOpen} aria-label={result ? 'Lời giải từng câu' : 'Câu hỏi'} tabIndex={0}
-            onPointerDown={reading && drawerOpen ? beginGesture : undefined}
-            onPointerUp={reading && drawerOpen ? (event) => finishGesture(event, false) : undefined}
+            data-open={drawerOpen} data-dock={reading ? dock : undefined} aria-label={result ? 'Lời giải từng câu' : 'Câu hỏi'} tabIndex={0}
+            onPointerDown={reading && drawerOpen && !isVerticalSplit ? beginGesture : undefined}
+            onPointerUp={reading && drawerOpen && !isVerticalSplit ? (event) => finishGesture(event, false) : undefined}
             onPointerCancel={() => { gesture.current = null; }}
             onKeyDown={(event) => {
               if (drawerOpen && event.key === 'Escape') { event.stopPropagation(); closeDrawer(); }
             }}>
             <div className="practice-pane-bar"><h2>{result ? 'Xem lại bài' : 'Câu hỏi'}</h2>
               {!result && <span className="practice-word-count">{answered}/{questions.length} đã trả lời</span>}
+              {reading && <button type="button" className="practice-button practice-layout-switch"
+                aria-label={isVerticalSplit ? 'Chuyển sang cửa sổ kéo bên cạnh' : 'Chuyển sang chia trên dưới'}
+                title={isVerticalSplit ? 'Cửa sổ bên cạnh' : 'Chia trên dưới (YouPass)'}
+                onClick={() => switchMobileDock(isVerticalSplit ? 'right' : 'bottom')}>
+                {isVerticalSplit ? <PanelRight size={16} aria-hidden="true" /> : <Rows2 size={16} aria-hidden="true" />}
+              </button>}
               {reading && <button type="button" ref={drawerClose} className="practice-button practice-drawer-close"
                 aria-label="Đóng cửa sổ câu hỏi" onClick={() => closeDrawer()}><X size={18} aria-hidden="true" /></button>}
               {reading && result && <div className="practice-review-tabs" role="group" aria-label="Nội dung xem lại">
