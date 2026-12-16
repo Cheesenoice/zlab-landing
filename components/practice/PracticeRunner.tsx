@@ -365,45 +365,11 @@ export function PracticeRunner({ quiz, questions, initialResult, draftOwner, lat
   }
 
   useEffect(() => {
-    if (!reading || (startedAt === null && !result) || typeof window === 'undefined' || !window.matchMedia('(max-width: 900px)').matches) return;
-    const runner = workspace.current?.closest<HTMLElement>('.practice-runner');
-    const vv = window.visualViewport;
-    if (!runner || !vv) return;
-    function syncViewport() {
-      if (!runner || !vv) return;
-      runner.style.setProperty('--mobile-vh', Math.round(vv.height) + 'px');
-      runner.style.setProperty('--mobile-vtop', Math.round(vv.offsetTop) + 'px');
-    }
-    syncViewport();
-    vv.addEventListener('resize', syncViewport);
-    vv.addEventListener('scroll', syncViewport);
-    return () => {
-      vv.removeEventListener('resize', syncViewport);
-      vv.removeEventListener('scroll', syncViewport);
-      runner.style.removeProperty('--mobile-vh');
-      runner.style.removeProperty('--mobile-vtop');
-    };
-  }, [reading, result, startedAt]);
-
-  useEffect(() => {
-    if (!reading || (startedAt === null && !result) || typeof window === 'undefined' || !window.matchMedia('(max-width: 900px)').matches) return;
-    const html = document.documentElement;
-    const body = document.body;
-    const prevHtmlOverflow = html.style.overflow;
-    const prevBodyOverflow = body.style.overflow;
-    const prevHtmlOverscroll = html.style.overscrollBehavior;
-    const prevBodyOverscroll = body.style.overscrollBehavior;
-    html.style.overflow = 'hidden';
-    body.style.overflow = 'hidden';
-    html.style.overscrollBehavior = 'none';
-    body.style.overscrollBehavior = 'none';
-    return () => {
-      html.style.overflow = prevHtmlOverflow;
-      body.style.overflow = prevBodyOverflow;
-      html.style.overscrollBehavior = prevHtmlOverscroll;
-      body.style.overscrollBehavior = prevBodyOverscroll;
-    };
-  }, [reading, result, startedAt]);
+    if (!drawerOpen || !reading || typeof window === 'undefined' || !window.matchMedia('(max-width: 900px)').matches) return;
+    const prevBodyOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => { document.body.style.overflow = prevBodyOverflow; };
+  }, [drawerOpen, reading]);
 
   function start() {
     if (writing) {
