@@ -85,7 +85,7 @@ export default function TeenStudioLanding({
         <div className="ll-wrap ll-header-inner">
           <Link href="/landing-lab/teen-studio" className="ll-brand">
             <img src="/assets/logo.avif" alt="" />
-            <span>ZLAB Teen Studio</span>
+            <span>ZLAB Teen</span>
           </Link>
           <nav className="ll-nav" aria-label="Điều hướng chính">
             <a href="#grade-tracks">Theo khối lớp</a>
@@ -95,7 +95,7 @@ export default function TeenStudioLanding({
           </nav>
           <div style={{ display: 'flex', gap: 8 }}>
             <button type="button" className="ll-btn ll-btn-primary" onClick={() => openConsult()}>
-              Học thử miễn phí
+              Học thử
             </button>
             <Link href="/login" className="ll-btn">Đăng nhập</Link>
           </div>
