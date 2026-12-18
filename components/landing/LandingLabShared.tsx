@@ -14,7 +14,8 @@ export type LandingConceptKey =
   | 'journey'
   | 'campus'
   | 'dol-hub'
-  | 'teen-studio';
+  | 'teen-studio'
+  | 'widgets';
 
 export function ConceptSwitcher({ current }: { current: LandingConceptKey }) {
   const links: { key: LandingConceptKey; href: string; label: string }[] = [
@@ -27,6 +28,7 @@ export function ConceptSwitcher({ current }: { current: LandingConceptKey }) {
     { key: 'campus', href: '/landing-lab/campus', label: '6. Campus' },
     { key: 'dol-hub', href: '/landing-lab/dol-hub', label: '7. DOL Hub' },
     { key: 'teen-studio', href: '/landing-lab/teen-studio', label: '8. Teen' },
+    { key: 'widgets', href: '/landing-lab/widgets', label: 'Widgets (8)' },
   ];
   return (
     <nav className="ll-switcher" aria-label="Chọn mẫu giao diện landing">

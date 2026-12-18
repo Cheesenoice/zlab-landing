@@ -963,10 +963,156 @@
   gap: 14px;
 }
 
+/* Interactive Enrollment Schedule (ZIM compact + original / seat progress) */
+.ll-enroll-list {
+  display: grid;
+  gap: 12px;
+}
+
+.ll-enroll-row {
+  border: 1px solid var(--ll-line);
+  border-radius: 18px;
+  background: var(--ll-paper);
+  padding: 18px 20px;
+  display: grid;
+  gap: 12px;
+  transition: border-color 160ms ease, box-shadow 160ms ease;
+}
+
+.ll-enroll-row:hover {
+  border-color: var(--ll-blue);
+}
+
+.ll-enroll-main {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1.15fr) minmax(130px, .7fr) auto;
+  gap: 16px;
+  align-items: center;
+}
+
+.ll-enroll-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  margin-top: 8px;
+  font-size: .88rem;
+}
+
+.ll-enroll-facts span {
+  display: inline-flex;
+  gap: 6px;
+  align-items: baseline;
+  color: var(--ll-muted);
+}
+
+.ll-enroll-facts strong {
+  color: var(--ll-ink);
+  font-weight: 800;
+}
+
+.ll-seat-box {
+  display: grid;
+  gap: 7px;
+  justify-items: start;
+}
+
+.ll-seat-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: #dcf882;
+  color: #182a43;
+  font-size: .84rem;
+  font-weight: 800;
+}
+
+.ll-seat-pill[data-full="true"] {
+  background: #fde8e8;
+  color: #9b1c1c;
+}
+
+.ll-seat-progress {
+  width: 118px;
+  height: 8px;
+  border-radius: 999px;
+  overflow: hidden;
+  border: 0;
+  background: #e5ebff;
+  appearance: none;
+}
+
+.ll-seat-progress::-webkit-progress-bar {
+  background: #e5ebff;
+  border-radius: 999px;
+}
+
+.ll-seat-progress::-webkit-progress-value {
+  background: var(--ll-blue);
+  border-radius: 999px;
+}
+
+.ll-seat-progress::-moz-progress-bar {
+  background: var(--ll-blue);
+  border-radius: 999px;
+}
+
+.ll-enroll-actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.ll-enroll-extra {
+  padding-top: 12px;
+  border-top: 1px dashed var(--ll-line);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 22px;
+  font-size: .88rem;
+  color: var(--ll-muted);
+}
+
+.ll-enroll-extra strong {
+  color: var(--ll-ink);
+}
+
+.ll-preset-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.ll-preset-btn {
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--ll-line);
+  background: var(--ll-surface);
+  color: var(--ll-ink);
+  font: inherit;
+  font-size: .82rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: border-color 150ms ease, background-color 150ms ease;
+}
+
+.ll-preset-btn:hover,
+.ll-preset-btn[aria-pressed="true"] {
+  border-color: var(--ll-blue);
+  background: var(--ll-blue-soft);
+  color: var(--ll-blue);
+}
+
+.ll-preset-btn:focus-visible {
+  outline: 2px solid var(--ll-blue);
+  outline-offset: 2px;
+}
+
 @media (max-width: 960px) {
   .ll-zim-hero, .ll-ed-hero, .ll-prep-hero, .ll-explorer, .ll-grid-3, .ll-grid-4, .ll-grid-2,
   .ll-bento-grid, .ll-journey-tabs, .ll-journey-stage, .ll-tier-grid, .ll-toolkit-strip,
-  .ll-campus-bar-grid, .ll-calc-grid {
+  .ll-campus-bar-grid, .ll-calc-grid, .ll-enroll-main {
     grid-template-columns: minmax(0, 1fr);
   }
   .ll-bento-wide, .ll-bento-tall { grid-column: auto; grid-row: auto; }

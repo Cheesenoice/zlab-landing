@@ -1,14 +1,15 @@
 'use client';
 
-import { ArrowRight, BookOpen, CalendarDays, Clock3, GraduationCap, MapPin, Phone, Users } from 'lucide-react';
+import { ArrowRight, Calculator, CalendarDays, ChevronDown, MapPin, Phone, Sparkles } from 'lucide-react';
 import Link from 'next/link';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
+import type { CourseCategory } from '@/lib/types/zlab';
 import {
   categories, formatTuition, localDate, remainingSeats,
   type LandingContent, type PublicClass, type PublicCourse, type PublicPostPreview, type PublicSampleTest,
 } from '@/lib/public/shared';
 import { ConceptSwitcher, ConsultPopup } from './LandingLabShared';
-import { ZlabBookShelf, getTestIllustration } from './ZlabBookShelf';
+import { ZlabBookShelf } from './ZlabBookShelf';
 
 const collagePhotos = [
   { src: '/assets/demo/hero-classroom.jpg', alt: 'Lớp học nhóm nhỏ IELTS tại trung tâm ZLAB' },
@@ -42,6 +43,11 @@ export default function ZimLanding({
   const [selectedIndex, setSelectedIndex] = useState(0);
   const [chatOpen, setChatOpen] = useState(false);
   const [chatCourse, setChatCourse] = useState<string | undefined>(undefined);
+  const [currentBand, setCurrentBand] = useState(5.0);
+  const [targetBand, setTargetBand] = useState(6.5);
+  const [hoursPerWeek, setHoursPerWeek] = useState(10);
+  const [classFilter, setClassFilter] = useState<'ALL' | CourseCategory>('ALL');
+  const [expandedClassId, setExpandedClassId] = useState<string | null>(null);
 
   const activeCourse = courses[selectedIndex] ?? courses[0];
   const openClasses = classes.filter((item) => item.status === 'OPEN');
@@ -50,6 +56,21 @@ export default function ZimLanding({
     ? openClasses.filter((item) => item.category === activeCourse.category || item.course_title === activeCourse.title)
     : [];
   const matchingSeats = matchingClasses.reduce((sum, item) => sum + remainingSeats(item), 0);
+
+  const filteredClasses = useMemo(() => {
+    if (classFilter === 'ALL') return openClasses;
+    return openClasses.filter((item) => item.category === classFilter);
+  }, [classFilter, openClasses]);
+
+  const bandEstimate = useMemo(() => {
+    const gap = Math.max(0.5, targetBand - currentBand);
+    const totalHours = Math.round(gap * 110);
+    const weeks = Math.max(4, Math.ceil(totalHours / hoursPerWeek));
+    const recommended =
+      courses.find((c) => c.category === 'IELTS') ??
+      courses[0];
+    return { gap, totalHours, weeks, recommended };
+  }, [currentBand, targetBand, hoursPerWeek, courses]);
 
   function openConsult(courseTitle?: string) {
     setChatCourse(courseTitle);
@@ -203,84 +224,227 @@ export default function ZimLanding({
           </div>
         </section>
 
-        <section className="ll-section">
-          <div className="ll-wrap">
-            <div className="ll-section-head">
-              <div>
-                <h2>Thi thử IELTS miễn phí &amp; Bài viết học thuật</h2>
-                <p>Trải nghiệm ngay giao diện làm đề chuẩn thi thật có Highlight, Hint và giải thích chi tiết.</p>
-              </div>
-              <Link href="/tests" className="ll-btn ll-btn-primary">Vào kho đề miễn phí</Link>
-            </div>
-            <div style={{ marginBottom: 28 }}>
-              <ZlabBookShelf testCount={tests.length} />
-            </div>
-            <div className="ll-grid-3">
-              {tests.map((test, idx) => (
-                <article className="ll-card" key={test.id}>
-                  <div className="zbook-thumb-banner">
-                    <img src={getTestIllustration(idx, test.title)} alt={test.title} />
-                  </div>
-                  <span className="ll-pill ll-pill-yellow">Đề thi thử miễn phí</span>
-                  <h3>{test.title}</h3>
-                  <div className="ll-meta-row">
-                    <span><Clock3 size={15} aria-hidden="true" /> {test.duration_minutes} phút</span>
-                    <span><BookOpen size={15} aria-hidden="true" /> {test.question_count} câu hỏi</span>
-                  </div>
-                  <div style={{ marginTop: 'auto', paddingTop: 8 }}>
-                    <Link href={`/tests/${test.id}`} className="ll-btn ll-btn-primary" style={{ width: '100%' }}>
-                      Làm bài ngay
-                    </Link>
-                  </div>
-                </article>
-              ))}
-            </div>
-
-            {posts.length > 0 && (
-              <div className="ll-grid-3" style={{ marginTop: 22 }}>
-                {posts.map((post) => (
-                  <article className="ll-card" key={post.id}>
-                    <span className="ll-pill">Bài viết SEO</span>
-                    <h3>{post.title}</h3>
-                    <p>{post.excerpt ?? 'Chia sẻ kinh nghiệm học tập và lộ trình chinh phục mục tiêu tại ZLAB.'}</p>
-                    <div style={{ marginTop: 'auto', paddingTop: 8 }}>
-                      <Link href={`/blog/${post.slug}`} className="ll-btn">Đọc bài viết</Link>
-                    </div>
-                  </article>
+        <section className="ll-section" id="calculator">
+          <div className="ll-wrap ll-grid-2" style={{ alignItems: 'center' }}>
+            <div>
+              <span className="ll-pill"><Calculator size={14} aria-hidden="true" /> Công cụ ước tính lộ trình</span>
+              <h2 style={{ margin: '12px 0 10px', fontSize: 'clamp(1.5rem, 2.7vw, 2.15rem)', fontWeight: 900, letterSpacing: '-.025em' }}>
+                Tính nhanh thời gian đạt Band mục tiêu
+              </h2>
+              <p className="ll-muted" style={{ margin: 0, lineHeight: 1.65 }}>
+                Chọn trình độ hiện tại, mục tiêu mong muốn và quỹ thời gian học mỗi tuần để xem gợi ý lộ trình và khóa học tương ứng từ dữ liệu trung tâm.
+              </p>
+              <div className="ll-preset-row" style={{ marginTop: 14 }}>
+                {[
+                  { label: '4.5 → 6.0', from: 4.5, to: 6.0, hrs: 8 },
+                  { label: '5.0 → 6.5', from: 5.0, to: 6.5, hrs: 10 },
+                  { label: '5.5 → 7.0', from: 5.5, to: 7.0, hrs: 12 },
+                ].map((preset) => (
+                  <button
+                    key={preset.label}
+                    type="button"
+                    className="ll-preset-btn"
+                    aria-pressed={currentBand === preset.from && targetBand === preset.to}
+                    onClick={() => {
+                      setCurrentBand(preset.from);
+                      setTargetBand(preset.to);
+                      setHoursPerWeek(preset.hrs);
+                    }}
+                  >
+                    {preset.label}
+                  </button>
                 ))}
               </div>
-            )}
+              <div style={{ display: 'flex', gap: 10, marginTop: 14, flexWrap: 'wrap' }}>
+                <span className="ll-pill ll-pill-green">Chẩn đoán 1:1 miễn phí</span>
+                <span className="ll-pill">Giáo trình chuẩn hóa theo cấp độ</span>
+              </div>
+            </div>
+
+            <div className="ll-calc-box">
+              <div className="ll-calc-grid">
+                <label className="ll-field">
+                  <span>Band hiện tại</span>
+                  <select
+                    value={currentBand}
+                    onChange={(e) => {
+                      const next = Number(e.target.value);
+                      setCurrentBand(next);
+                      if (targetBand <= next) setTargetBand(Math.min(8.5, next + 1));
+                    }}
+                  >
+                    {[4.0, 4.5, 5.0, 5.5, 6.0, 6.5].map((b) => (
+                      <option key={b} value={b}>IELTS {b.toFixed(1)}</option>
+                    ))}
+                  </select>
+                </label>
+
+                <label className="ll-field">
+                  <span>Band mục tiêu</span>
+                  <select value={targetBand} onChange={(e) => setTargetBand(Number(e.target.value))}>
+                    {[5.5, 6.0, 6.5, 7.0, 7.5, 8.0].map((b) => (
+                      <option key={b} value={b} disabled={b <= currentBand}>IELTS {b.toFixed(1)}</option>
+                    ))}
+                  </select>
+                </label>
+              </div>
+
+              <label className="ll-field">
+                <span>Thời gian học mỗi tuần ({hoursPerWeek} giờ/tuần)</span>
+                <input
+                  type="range"
+                  min={4}
+                  max={20}
+                  step={2}
+                  value={hoursPerWeek}
+                  onChange={(e) => setHoursPerWeek(Number(e.target.value))}
+                />
+              </label>
+
+              <div className="ll-calc-result">
+                <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
+                  <strong>Ước tính lộ trình: ~{bandEstimate.weeks} tuần</strong>
+                  <span className="ll-pill">Tăng +{bandEstimate.gap.toFixed(1)} Band</span>
+                </div>
+                <div className="ll-muted" style={{ fontSize: '.9rem' }}>
+                  Tổng thời lượng rèn luyện đề xuất: khoảng {bandEstimate.totalHours} giờ (bao gồm giờ học trên lớp và tự luyện đề).
+                </div>
+                {bandEstimate.recommended && (
+                  <div style={{ fontSize: '.9rem', fontWeight: 700, color: 'var(--ll-ink)' }}>
+                    Khóa gợi ý: {bandEstimate.recommended.title} · {formatTuition(bandEstimate.recommended.tuition_fee)}
+                  </div>
+                )}
+              </div>
+
+              <button
+                type="button"
+                className="ll-btn ll-btn-primary"
+                onClick={() => openConsult(bandEstimate.recommended?.title)}
+              >
+                <Sparkles size={16} aria-hidden="true" />
+                <span>Nhận kế hoạch chi tiết cho Band {targetBand.toFixed(1)}</span>
+              </button>
+            </div>
           </div>
         </section>
 
-        <section className="ll-section ll-section-muted">
+        <section className="ll-section ll-section-muted" id="lich-tuyen-sinh">
           <div className="ll-wrap">
             <div className="ll-section-head">
               <div>
-                <h2>Lớp sắp khai giảng</h2>
-                <p>Dữ liệu lớp học và sĩ số trống đồng bộ trực tiếp từ hệ thống quản trị trung tâm.</p>
+                <h2>Lớp đang tuyển sinh</h2>
+                <p>Theo dõi sĩ số còn trống theo thời gian thực và chạm “Chi tiết” để xem giảng viên, cơ sở.</p>
               </div>
-              <Link href="/schedule" className="ll-btn">Xem đầy đủ lịch học</Link>
+              <Link href="/schedule" className="ll-btn">Xem lịch học đầy đủ</Link>
             </div>
-            <div className="ll-grid-3">
-              {openClasses.slice(0, 3).map((item) => (
-                <article className="ll-card" key={item.id}>
-                  <span className="ll-pill ll-pill-green">Còn {remainingSeats(item)} chỗ</span>
-                  <h3>{item.name}</h3>
-                  <p>{item.course_title} · {item.level_label}</p>
-                  <div className="ll-meta-row">
-                    <span><CalendarDays size={15} aria-hidden="true" /> {item.schedule_text}</span>
-                    <span><GraduationCap size={15} aria-hidden="true" /> {item.teacher_name}</span>
-                    <span><Users size={15} aria-hidden="true" /> Khai giảng {localDate(item.start_date)}</span>
-                  </div>
-                  <div style={{ marginTop: 'auto', paddingTop: 8 }}>
-                    <button type="button" className="ll-btn ll-btn-primary" style={{ width: '100%' }} onClick={() => openConsult(item.course_title)}>
-                      Giữ chỗ lớp này
-                    </button>
-                  </div>
-                </article>
-              ))}
+
+            <div className="ll-filter-tabs" role="group" aria-label="Lọc lớp đang tuyển sinh">
+              <button
+                type="button"
+                className="ll-filter-tab"
+                aria-pressed={classFilter === 'ALL'}
+                onClick={() => setClassFilter('ALL')}
+              >
+                Tất cả ({openClasses.length})
+              </button>
+              {(Object.keys(categories) as CourseCategory[]).map((key) => {
+                const count = openClasses.filter((c) => c.category === key).length;
+                if (!count) return null;
+                return (
+                  <button
+                    key={key}
+                    type="button"
+                    className="ll-filter-tab"
+                    aria-pressed={classFilter === key}
+                    onClick={() => setClassFilter(key)}
+                  >
+                    {categories[key]} ({count})
+                  </button>
+                );
+              })}
             </div>
+
+            <div className="ll-enroll-list">
+              {filteredClasses.map((item) => {
+                const seats = remainingSeats(item);
+                const isExpanded = expandedClassId === item.id;
+                return (
+                  <article className="ll-enroll-row" key={item.id}>
+                    <div className="ll-enroll-main">
+                      <div>
+                        <span className="ll-pill">{item.level_label}</span>
+                        <h3 style={{ margin: '8px 0 0', fontSize: '1.14rem', fontWeight: 800 }}>{item.name}</h3>
+                        <div className="ll-enroll-facts">
+                          <span>Học phí <strong>{formatTuition(item.tuition_fee)}</strong></span>
+                          <span>Thời lượng <strong>{item.duration_text || 'Liên hệ'}</strong></span>
+                        </div>
+                      </div>
+
+                      <div className="ll-muted" style={{ fontSize: '.9rem', display: 'grid', gap: 4 }}>
+                        <strong style={{ color: 'var(--ll-ink)' }}>
+                          <CalendarDays size={15} style={{ display: 'inline', verticalAlign: 'text-bottom', marginRight: 6 }} aria-hidden="true" />
+                          {localDate(item.start_date)}
+                        </strong>
+                        <span>{item.schedule_text}</span>
+                      </div>
+
+                      <div className="ll-seat-box">
+                        <span className="ll-seat-pill" data-full={!seats}>
+                          {seats ? `Còn ${seats} chỗ` : 'Đã đủ chỗ'}
+                        </span>
+                        <progress
+                          className="ll-seat-progress"
+                          value={seats}
+                          max={item.max_students}
+                          aria-label={`Chỗ còn trống lớp ${item.name}`}
+                        >
+                          {seats} / {item.max_students}
+                        </progress>
+                      </div>
+
+                      <div className="ll-enroll-actions">
+                        <button
+                          type="button"
+                          className="ll-btn"
+                          aria-expanded={isExpanded}
+                          onClick={() => setExpandedClassId(isExpanded ? null : item.id)}
+                        >
+                          <span>Chi tiết</span>
+                          <ChevronDown size={15} style={{ transform: isExpanded ? 'rotate(180deg)' : 'none' }} aria-hidden="true" />
+                        </button>
+                        <button
+                          type="button"
+                          className="ll-btn ll-btn-primary"
+                          onClick={() => openConsult(`${item.course_title} — ${item.name}`)}
+                        >
+                          Hỏi lớp này
+                        </button>
+                      </div>
+                    </div>
+
+                    {isExpanded && (
+                      <div className="ll-enroll-extra">
+                        <span>Khóa: <strong>{item.course_title}</strong></span>
+                        <span>Giảng viên: <strong>{item.teacher_name}</strong></span>
+                        <span>Cơ sở: <strong>{item.campus}</strong></span>
+                        <span>Đã đăng ký: <strong>{item.enrolled_count}/{item.max_students} học viên</strong></span>
+                      </div>
+                    )}
+                  </article>
+                );
+              })}
+            </div>
+          </div>
+        </section>
+
+        <section className="ll-section">
+          <div className="ll-wrap">
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, justifyContent: 'flex-end', marginBottom: 14 }}>
+              <Link href="/tests" className="ll-btn ll-btn-primary">Vào kho đề miễn phí ({tests.length})</Link>
+              <Link href="/blog" className="ll-btn">Bài viết học thuật ({posts.length})</Link>
+              <Link href="/landing-lab/widgets" className="ll-btn ll-btn-accent">Xem 8 Widget Tương tác</Link>
+            </div>
+            <ZlabBookShelf testCount={tests.length} />
           </div>
         </section>
       </main>

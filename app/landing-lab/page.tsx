@@ -133,7 +133,8 @@ export default function LandingLabIndexPage() {
             <img src="/assets/logo.avif" alt="" />
             <span>ZLAB Landing Lab</span>
           </Link>
-          <div style={{ display: 'flex', gap: 8 }}>
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            <Link href="/landing-lab/widgets" className="ll-btn ll-btn-accent">8 Widget Tương tác</Link>
             <Link href="/tests" className="ll-btn">Kho đề (/tests)</Link>
             <Link href="/" className="ll-btn">Trang gốc (/)</Link>
             <Link href="/login" className="ll-btn ll-btn-primary">Đăng nhập</Link>
