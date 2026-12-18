@@ -1,10 +1,11 @@
-import { ArrowRight, Camera, CheckCircle2, Layers } from 'lucide-react';
+import { ArrowRight, BookOpen, Camera, CheckCircle2, Layers } from 'lucide-react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { ConceptSwitcher } from '@/components/landing/LandingLabShared';
+import { ZlabBookShelf } from '@/components/landing/ZlabBookShelf';
 
 export const metadata: Metadata = {
-  title: 'ZLAB Landing Lab — Chọn & Phối hợp 6 Mẫu Giao Diện',
+  title: 'ZLAB Landing Lab — Chọn & Phối hợp 8 Mẫu Giao Diện',
 };
 
 const concepts = [
@@ -14,10 +15,10 @@ const concepts = [
     badge: 'Mẫu 1 · Tham khảo ZIM.vn',
     title: 'ZIM Interactive Explorer',
     photo: '/assets/demo/hero-classroom.jpg',
-    summary: 'Hero 2 cột + Collage 6 ảnh + Chương trình học 3 cột chọn tương tác + Nút Chat tư vấn nổi.',
+    summary: 'Hero 2 cột + Collage 6 ảnh + Chương trình học 3 cột chọn tương tác + Bộ sách ZLAB & Nút Chat nổi.',
     highlights: [
       'Collage 6 khung ảnh đồng bộ ở Hero',
-      'Khối Chương trình học 3 cột (chọn khóa xem chi tiết & số lớp mở)',
+      'Khối Chương trình học 3 cột + Kệ sách ZLAB Teen Edition',
       'Floating Chat tư vấn + Popup form gọn nhẹ',
     ],
   },
@@ -40,17 +41,17 @@ const concepts = [
     badge: 'Mẫu 3 · Luyện đề làm tâm',
     title: 'Practice-First Funnel',
     photo: '/assets/demo/reading-lab.jpg',
-    summary: 'Kéo học viên vào làm đề thi thử miễn phí ngay từ màn hình đầu tiên, lọc khóa học theo danh mục.',
+    summary: 'Kéo học viên vào làm đề thi thử miễn phí ngay từ màn hình đầu tiên, lọc khóa học & bộ sách ZLAB.',
     highlights: [
       'Khối mở kho đề Reading/Listening ngay tại Hero',
-      'Bộ lọc danh mục khóa học (IELTS / Cambridge / Giao tiếp / Mất gốc)',
+      'Bộ lọc danh mục khóa học + Tủ sách luyện đề ZLAB',
       'Tối ưu phễu chuyển đổi từ thi thử sang đăng ký lớp',
     ],
   },
   {
     key: 'bento',
     href: '/landing-lab/bento',
-    badge: 'Mẫu 4 · Sáng tạo mới',
+    badge: 'Mẫu 4 · Sáng tạo',
     title: 'Bento Grid & Band Calculator',
     photo: '/assets/demo/speaking-1on1.jpg',
     summary: 'Lưới Bento đa nhịp kết hợp công cụ tính nhanh thời gian đạt Band mục tiêu và FAQ đóng mở.',
@@ -63,7 +64,7 @@ const concepts = [
   {
     key: 'journey',
     href: '/landing-lab/journey',
-    badge: 'Mẫu 5 · Sáng tạo mới',
+    badge: 'Mẫu 5 · Sáng tạo',
     title: 'Journey Roadmap & Comparison',
     photo: '/assets/demo/students-group.jpg',
     summary: 'Trình bày lộ trình 4 chặng tương tác theo tab và bảng so sánh Tự học vs Lộ trình ZLAB.',
@@ -76,14 +77,40 @@ const concepts = [
   {
     key: 'campus',
     href: '/landing-lab/campus',
-    badge: 'Mẫu 6 · Sáng tạo mới',
+    badge: 'Mẫu 6 · Sáng tạo',
     title: 'Campus Magazine & Quick Trial',
     photo: '/assets/demo/cambridge-class.jpg',
     summary: 'Hero tạp chí toàn khung + Thanh đặt lịch học thử nổi + 3 gói mô hình lớp & 4 thẻ công cụ số.',
     highlights: [
       'Quick Trial Booking Bar nổi ngay dưới ảnh Hero',
-      'Tour 4 khu vực học tập thực tế + 3 mô hình lớp (Nền tảng / Nhóm nhỏ / 1:1)',
-      'Dải 4 công cụ nền tảng số ZLAB (Highlight, Chấm Band, Lịch, Mobile)',
+      'Tour 4 khu vực học tập thực tế + 3 mô hình lớp',
+      'Dải 4 công cụ nền tảng số ZLAB',
+    ],
+  },
+  {
+    key: 'dol-hub',
+    href: '/landing-lab/dol-hub',
+    badge: 'Mẫu 7 · Tham khảo DOL Tự Học',
+    title: 'DOL Tự Học Hub & Book Shelf',
+    photo: '/assets/books/thumb-reading-quest.jpg',
+    summary: 'Trung tâm tự luyện 4 kỹ năng: Kệ 4 cuốn sách bìa minh họa ZLAB + Thẻ đề thi có ảnh minh họa dễ thương.',
+    highlights: [
+      'Kệ 4 bìa sách ZLAB Teen Edition thiết kế riêng cho cấp 2–3',
+      'Mỗi bài luyện mẫu có hình minh họa 16:9 trực quan',
+      'Tab lọc theo trình độ IELTS THPT / Cambridge THCS',
+    ],
+  },
+  {
+    key: 'teen-studio',
+    href: '/landing-lab/teen-studio',
+    badge: 'Mẫu 8 · Cấp 2 & Cấp 3',
+    title: 'ZLAB Teen Studio (THCS–THPT)',
+    photo: '/assets/books/thumb-listening-lab.jpg',
+    summary: 'Thiết kế riêng cho học sinh cấp 2–3 & phụ huynh: chọn lộ trình theo khối lớp 6–7, 8–9, 10–12.',
+    highlights: [
+      'Chuyển đổi lộ trình theo khối lớp (THCS / Chuyển cấp / THPT)',
+      'Tủ sách ZLAB Teen Edition + Thẻ bài tập minh họa',
+      'Lịch lớp mở + Form học thử cho phụ huynh & học sinh',
     ],
   },
 ];
@@ -107,8 +134,9 @@ export default function LandingLabIndexPage() {
             <span>ZLAB Landing Lab</span>
           </Link>
           <div style={{ display: 'flex', gap: 8 }}>
-            <Link href="/" className="ll-btn">Trang chủ gốc (/)</Link>
-            <Link href="/login" className="ll-btn ll-btn-primary">Đăng nhập hệ thống</Link>
+            <Link href="/tests" className="ll-btn">Kho đề (/tests)</Link>
+            <Link href="/" className="ll-btn">Trang gốc (/)</Link>
+            <Link href="/login" className="ll-btn ll-btn-primary">Đăng nhập</Link>
           </div>
         </div>
       </header>
@@ -117,12 +145,12 @@ export default function LandingLabIndexPage() {
         <section className="ll-wrap ll-section" style={{ paddingTop: 32 }}>
           <div className="ll-section-head">
             <div>
-              <span className="ll-pill ll-pill-yellow"><Layers size={14} aria-hidden="true" /> 6 Mẫu Mix &amp; Match + Ảnh Demo AI</span>
+              <span className="ll-pill ll-pill-yellow"><Layers size={14} aria-hidden="true" /> 8 Mẫu Mix &amp; Match + Bìa Sách ZLAB Teen</span>
               <h1 style={{ margin: '10px 0 8px', fontSize: 'clamp(1.8rem, 3.4vw, 2.7rem)', fontWeight: 900, letterSpacing: '-.03em' }}>
-                Chọn từng phần từ 6 mẫu để ghép bản Final
+                Chọn từng phần từ 8 mẫu để ghép bản Final
               </h1>
               <p style={{ margin: 0, color: 'var(--ll-muted)', maxWidth: 760, lineHeight: 1.65 }}>
-                Tất cả 6 mẫu đều dùng chung dữ liệu thật từ SQLite (khóa học, lịch lớp đang mở, đề thi thử, bài viết) và form gửi lead thật về hệ thống. Bộ ảnh demo mới được đặt riêng trong <code style={{ fontWeight: 700 }}>/assets/demo/</code>, giữ nguyên toàn bộ ảnh gốc của trung tâm.
+                Tất cả 8 mẫu đều dùng dữ liệu thật từ SQLite, kết hợp bộ ảnh demo thực tế (<code style={{ fontWeight: 700 }}>/assets/demo/</code>) và bộ bìa sách &amp; thumbnail bài tập thiết kế riêng cho học sinh cấp 2–3 (<code style={{ fontWeight: 700 }}>/assets/books/</code>).
               </p>
             </div>
           </div>
@@ -155,25 +183,32 @@ export default function LandingLabIndexPage() {
 
         <section className="ll-section ll-section-soft">
           <div className="ll-wrap">
-            <div className="ll-section-head">
-              <div>
-                <span className="ll-pill"><Camera size={14} aria-hidden="true" /> Gợi ý bộ ảnh trung tâm cần chụp thật</span>
-                <h2 style={{ marginTop: 10 }}>6 góc ảnh chuẩn để thay thế ảnh AI demo</h2>
-                <p>Khi gửi yêu cầu cho trung tâm chụp ảnh thật, chỉ cần chụp đúng 6 bối cảnh và tỷ lệ khung hình dưới đây.</p>
-              </div>
+            <div style={{ marginBottom: 14 }}>
+              <span className="ll-pill"><BookOpen size={14} aria-hidden="true" /> Thiết kế riêng cho ZLAB</span>
             </div>
+            <ZlabBookShelf />
+          </div>
+        </section>
 
-            <div className="ll-grid-3">
-              {photoBriefs.map((brief) => (
-                <article key={brief.file} className="ll-card" style={{ padding: 14 }}>
-                  <div className="ll-ed-frame" style={{ aspectRatio: '4 / 3' }}>
-                    <img src={`/assets/demo/${brief.file}`} alt={brief.title} />
-                  </div>
-                  <strong>{brief.title}</strong>
-                  <p style={{ fontSize: '.88rem' }}>{brief.desc}</p>
-                </article>
-              ))}
+        <section className="ll-wrap ll-section">
+          <div className="ll-section-head">
+            <div>
+              <span className="ll-pill"><Camera size={14} aria-hidden="true" /> Gợi ý bộ ảnh trung tâm cần chụp thật</span>
+              <h2 style={{ marginTop: 10 }}>6 góc ảnh chuẩn để thay thế ảnh AI demo</h2>
+              <p>Khi gửi yêu cầu cho trung tâm chụp ảnh thật, chỉ cần chụp đúng 6 bối cảnh và tỷ lệ khung hình dưới đây.</p>
             </div>
+          </div>
+
+          <div className="ll-grid-3">
+            {photoBriefs.map((brief) => (
+              <article key={brief.file} className="ll-card" style={{ padding: 14 }}>
+                <div className="ll-ed-frame" style={{ aspectRatio: '4 / 3' }}>
+                  <img src={`/assets/demo/${brief.file}`} alt={brief.title} />
+                </div>
+                <strong>{brief.title}</strong>
+                <p style={{ fontSize: '.88rem' }}>{brief.desc}</p>
+              </article>
+            ))}
           </div>
         </section>
       </main>

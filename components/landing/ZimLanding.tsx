@@ -8,6 +8,7 @@ import {
   type LandingContent, type PublicClass, type PublicCourse, type PublicPostPreview, type PublicSampleTest,
 } from '@/lib/public/shared';
 import { ConceptSwitcher, ConsultPopup } from './LandingLabShared';
+import { ZlabBookShelf, getTestIllustration } from './ZlabBookShelf';
 
 const collagePhotos = [
   { src: '/assets/demo/hero-classroom.jpg', alt: 'Lớp học nhóm nhỏ IELTS tại trung tâm ZLAB' },
@@ -211,9 +212,15 @@ export default function ZimLanding({
               </div>
               <Link href="/tests" className="ll-btn ll-btn-primary">Vào kho đề miễn phí</Link>
             </div>
+            <div style={{ marginBottom: 28 }}>
+              <ZlabBookShelf testCount={tests.length} />
+            </div>
             <div className="ll-grid-3">
-              {tests.map((test) => (
+              {tests.map((test, idx) => (
                 <article className="ll-card" key={test.id}>
+                  <div className="zbook-thumb-banner">
+                    <img src={getTestIllustration(idx, test.title)} alt={test.title} />
+                  </div>
                   <span className="ll-pill ll-pill-yellow">Đề thi thử miễn phí</span>
                   <h3>{test.title}</h3>
                   <div className="ll-meta-row">

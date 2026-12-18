@@ -5,17 +5,28 @@ import Link from 'next/link';
 import { useState, type FormEvent } from 'react';
 import type { PublicCourse } from '@/lib/public/shared';
 
-export type LandingConceptKey = 'index' | 'zim' | 'editorial' | 'prep' | 'bento' | 'journey' | 'campus';
+export type LandingConceptKey =
+  | 'index'
+  | 'zim'
+  | 'editorial'
+  | 'prep'
+  | 'bento'
+  | 'journey'
+  | 'campus'
+  | 'dol-hub'
+  | 'teen-studio';
 
 export function ConceptSwitcher({ current }: { current: LandingConceptKey }) {
   const links: { key: LandingConceptKey; href: string; label: string }[] = [
-    { key: 'index', href: '/landing-lab', label: 'So sánh (6)' },
+    { key: 'index', href: '/landing-lab', label: 'So sánh (8)' },
     { key: 'zim', href: '/landing-lab/zim', label: '1. ZIM' },
     { key: 'editorial', href: '/landing-lab/editorial', label: '2. Editorial' },
     { key: 'prep', href: '/landing-lab/prep', label: '3. Prep' },
     { key: 'bento', href: '/landing-lab/bento', label: '4. Bento' },
     { key: 'journey', href: '/landing-lab/journey', label: '5. Lộ trình' },
     { key: 'campus', href: '/landing-lab/campus', label: '6. Campus' },
+    { key: 'dol-hub', href: '/landing-lab/dol-hub', label: '7. DOL Hub' },
+    { key: 'teen-studio', href: '/landing-lab/teen-studio', label: '8. Teen' },
   ];
   return (
     <nav className="ll-switcher" aria-label="Chọn mẫu giao diện landing">

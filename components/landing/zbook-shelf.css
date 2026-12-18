@@ -1,0 +1,223 @@
+.zbook-section {
+  display: grid;
+  gap: 16px;
+}
+
+.zbook-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.zbook-head h2 {
+  margin: 0;
+  font-size: clamp(1.35rem, 2.4vw, 1.85rem);
+  font-weight: 900;
+  letter-spacing: -.025em;
+  color: #182a43;
+}
+
+.zbook-head p {
+  margin: 4px 0 0;
+  font-size: .92rem;
+  color: #516178;
+}
+
+.zbook-nav {
+  display: inline-flex;
+  gap: 8px;
+}
+
+.zbook-nav-btn {
+  width: 38px;
+  height: 38px;
+  border-radius: 999px;
+  border: 1px solid #dce2eb;
+  background: #fffef9;
+  color: #182a43;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  transition: border-color 160ms ease, background-color 160ms ease;
+}
+
+.zbook-nav-btn:hover {
+  border-color: #2449e8;
+  background: #e8edff;
+}
+
+.zbook-nav-btn:focus-visible {
+  outline: 2px solid #2449e8;
+  outline-offset: 2px;
+}
+
+.zbook-track {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 18px;
+}
+
+.zbook-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  text-decoration: none;
+  color: inherit;
+}
+
+.zbook-stage {
+  position: relative;
+  border-radius: 18px;
+  padding: 20px 24px;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border: 1px solid rgba(24, 42, 67, .08);
+}
+
+.zbook-cover {
+  position: relative;
+  width: 100%;
+  max-width: 168px;
+  aspect-ratio: 3 / 4;
+  border-radius: 10px 14px 14px 10px;
+  overflow: hidden;
+  box-shadow: 0 14px 28px rgba(24, 42, 67, .22), inset 4px 0 0 rgba(255, 255, 255, .28);
+  transition: transform 200ms ease;
+}
+
+.zbook-card:hover .zbook-cover {
+  transform: translateY(-4px) rotate(-1deg);
+}
+
+.zbook-cover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.zbook-spine {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 7px;
+  background: linear-gradient(90deg, rgba(24, 42, 67, .26), rgba(255, 255, 255, .14), transparent);
+  pointer-events: none;
+}
+
+.zbook-masthead {
+  position: absolute;
+  inset: 0 0 auto 0;
+  padding: 10px 12px 14px;
+  background: linear-gradient(180deg, rgba(24, 42, 67, .82) 0%, rgba(24, 42, 67, .42) 70%, transparent 100%);
+  color: #fffef9;
+  display: grid;
+  gap: 3px;
+}
+
+.zbook-brand-pill {
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  padding: 2px 7px;
+  border-radius: 99px;
+  background: #ffe24f;
+  color: #182a43;
+  font-size: .64rem;
+  font-weight: 900;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+}
+
+.zbook-cover-title {
+  font-size: .88rem;
+  font-weight: 900;
+  line-height: 1.15;
+  letter-spacing: -.015em;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, .25);
+}
+
+.zbook-vol {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  padding: 3px 8px;
+  border-radius: 8px;
+  background: rgba(255, 254, 249, .92);
+  color: #182a43;
+  font-size: .72rem;
+  font-weight: 900;
+  box-shadow: 0 3px 8px rgba(24, 42, 67, .16);
+}
+
+.zbook-meta {
+  display: grid;
+  gap: 4px;
+}
+
+.zbook-tag {
+  font-size: .76rem;
+  font-weight: 700;
+  color: #2449e8;
+}
+
+.zbook-title {
+  margin: 0;
+  font-size: 1.04rem;
+  font-weight: 800;
+  color: #182a43;
+  line-height: 1.3;
+}
+
+.zbook-sub {
+  font-size: .84rem;
+  color: #516178;
+}
+
+.zbook-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: .86rem;
+  font-weight: 800;
+  color: #2449e8;
+  margin-top: 2px;
+}
+
+.zbook-thumb-banner {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border-radius: 12px;
+  overflow: hidden;
+  border: 1px solid #dce2eb;
+  background: #f2f4fa;
+  margin-bottom: 4px;
+}
+
+.zbook-thumb-banner img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+@media (max-width: 960px) {
+  .zbook-track {
+    display: flex;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    padding-bottom: 6px;
+    scrollbar-width: none;
+  }
+  .zbook-track::-webkit-scrollbar { display: none; }
+  .zbook-card {
+    flex: 0 0 min(74vw, 250px);
+    scroll-snap-align: start;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .zbook-nav-btn, .zbook-cover { transition: none; }
+}

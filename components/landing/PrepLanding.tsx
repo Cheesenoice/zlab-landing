@@ -9,6 +9,7 @@ import {
   type LandingContent, type PublicClass, type PublicCourse, type PublicPostPreview, type PublicSampleTest,
 } from '@/lib/public/shared';
 import { ConceptSwitcher, ConsultFormFields, ConsultPopup } from './LandingLabShared';
+import { ZlabBookShelf } from './ZlabBookShelf';
 
 export default function PrepLanding({
   content,
@@ -158,6 +159,9 @@ export default function PrepLanding({
 
         <section id="classes" className="ll-section">
           <div className="ll-wrap">
+            <div style={{ marginBottom: 28 }}>
+              <ZlabBookShelf testCount={tests.length} />
+            </div>
             <div className="ll-section-head">
               <div>
                 <h2>Lớp học đang mở &amp; Tài liệu SEO</h2>

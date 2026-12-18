@@ -1,6 +1,8 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { ArrowUpRight, ClipboardList, Clock3 } from 'lucide-react';
+import { ArrowUpRight, Clock3 } from 'lucide-react';
+import { ZlabBookShelf } from '@/components/landing/ZlabBookShelf';
+import { getTestIllustration } from '@/components/landing/zlab-books';
 import { PageHeader } from '@/components/portal/PageHeader';
 import { PublicFrame } from '@/components/portal/PublicFrame';
 import { FilteredTestCards, SkillBadge } from '@/components/practice/SkillFilter';
@@ -18,11 +20,16 @@ export default function TestsPage() {
   return (
     <PublicFrame current="/tests">
       <PageHeader title="Kho đề miễn phí" description="Luyện đọc, nghe, viết và làm đề tổng hợp với đồng hồ bấm giờ và phần xem lại bài làm." />
+      <section style={{ marginBottom: 32 }}>
+        <ZlabBookShelf testCount={quizzes.length} />
+      </section>
       <FilteredTestCards empty={quizzes.length ? 'Chưa có đề mẫu cho kỹ năng này.' : 'Chưa có đề mẫu. Quay lại sau để xem đề mới của ZLAB.'}
-        entries={quizzes.map((quiz) => ({ id: quiz.id, skill: quiz.skill_type,
+        entries={quizzes.map((quiz, index) => ({ id: quiz.id, skill: quiz.skill_type,
           searchText: [quiz.title, quiz.test_code, quiz.difficulty_label, quiz.skill_type, quiz.subject, quiz.category, quiz.description].join(' '),
           card: <>
-          <ClipboardList className="portal-test-icon" size={25} aria-hidden="true" />
+          <div className="zbook-thumb-banner">
+            <img src={getTestIllustration(index, quiz.skill_type)} alt="" />
+          </div>
           <div className="practice-library-meta">
             <SkillBadge skill={quiz.skill_type} /><span className="practice-badge practice-free">Miễn phí</span>
             {quiz.difficulty_label && <span className="practice-badge practice-difficulty">{quiz.difficulty_label}</span>}
