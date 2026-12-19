@@ -7,12 +7,17 @@ export async function POST(request: Request, { params }: IdContext) {
     const { id } = await params;
     const input = await body(request);
     const studentId = text(input.student_id ?? input.studentId, 'student_id');
+    const allowOverflow = Boolean(input.allow_overflow ?? input.allowOverflow ?? input.force);
     return transaction(() => {
       const item = managedClass(id, user);
       requireActiveStudent(studentId);
       if (isEnrolled(id, studentId)) fail(409, 'Student is already enrolled');
       if (item.status === 'COMPLETED') fail(409, 'Class is completed');
-      if (item.enrolled_count >= Number(item.max_students)) fail(409, 'Class is full');
+      const maxCap = Number(item.max_students);
+      const hardLimit = allowOverflow ? maxCap + 4 : maxCap;
+      if (item.enrolled_count >= hardLimit) {
+        fail(409, allowOverflow ? 'Class reached maximum flex capacity (+4)' : 'Class is full');
+      }
       run(`INSERT INTO class_enrollments (id, class_id, student_id, enrolled_at, status)
         VALUES (?, ?, ?, ?, 'ACTIVE')
         ON CONFLICT(class_id, student_id) DO UPDATE SET status = 'ACTIVE', enrolled_at = excluded.enrolled_at`,

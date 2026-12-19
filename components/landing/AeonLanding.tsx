@@ -1,10 +1,12 @@
 'use client';
 
-import { ArrowRight, CalendarDays, Clock3, MapPin, RefreshCw, Sparkles, Users } from 'lucide-react';
+import { ArrowRight, CalendarDays, Clock3, MapPin, Plus, RefreshCw, Sparkles, Users } from 'lucide-react';
 import Link from 'next/link';
 import { useMemo, useState } from 'react';
+import { extractRoomCode, getRoomSpec } from '@/lib/timetable/rooms';
+import type { CourseCategory } from '@/lib/types/zlab';
 import {
-  formatTuition, localDate, remainingSeats,
+  categories, formatTuition, localDate, remainingSeats,
   type LandingContent, type PublicClass, type PublicCourse, type PublicPostPreview, type PublicSampleTest,
 } from '@/lib/public/shared';
 import { ConceptSwitcher, ConsultPopup } from './LandingLabShared';
@@ -12,13 +14,14 @@ import { ZLAB_BOOK_SERIES } from './zlab-books';
 import './aeon-landing.css';
 
 type DayPairKey = 'ALL' | 'T2-T4' | 'T3-T5' | 'T4-T6' | 'T7-CN';
+type SizeFilter = 'ALL' | 'SMALL' | 'LARGE';
 
-const DAY_PAIRS: { key: DayPairKey; label: string; sub: string }[] = [
-  { key: 'ALL', label: 'Tất cả lịch', sub: 'Mọi suất' },
-  { key: 'T2-T4', label: 'T2 – T4', sub: 'Đầu tuần' },
-  { key: 'T3-T5', label: 'T3 – T5', sub: 'Giữa tuần' },
-  { key: 'T4-T6', label: 'T4 – T6', sub: 'Tăng tốc' },
-  { key: 'T7-CN', label: 'T7 – CN', sub: 'Cuối tuần' },
+const DAY_PAIRS: { key: DayPairKey; label: string }[] = [
+  { key: 'ALL', label: 'Tất cả lịch' },
+  { key: 'T2-T4', label: 'T2 – T4' },
+  { key: 'T3-T5', label: 'T3 – T5' },
+  { key: 'T4-T6', label: 'T4 – T6' },
+  { key: 'T7-CN', label: 'T7 – CN' },
 ];
 
 const ROW_COLORS = ['#cefa69', '#73e5ea', '#707efa', '#e476fa', '#fadc65'];
@@ -56,22 +59,23 @@ interface SeatCell {
   rowIdx: number;
   colDistFromAisle: number;
   color: string;
+  isFlex: boolean;
 }
 
 interface ClassroomLayout {
-  rows: { letter: string; color: string; left: SeatCell[]; right: SeatCell[] }[];
+  rows: { letter: string; color: string; isFlexRow: boolean; left: SeatCell[]; right: SeatCell[] }[];
   allSeats: SeatCell[];
 }
 
-function buildClassroomSeats(maxStudents: number): ClassroomLayout {
-  const total = Math.max(6, Math.min(24, maxStudents || 12));
-  const perSide = total <= 12 ? 2 : total <= 20 ? 3 : 4;
+function buildClassroomSeats(maxStudents: number, flexExtraSeats: number): ClassroomLayout {
+  const standardTotal = Math.max(6, Math.min(28, maxStudents || 12));
+  const perSide = standardTotal <= 16 ? 2 : 3;
   const seatsPerRow = perSide * 2;
-  const rowCount = Math.ceil(total / seatsPerRow);
+  const rowCount = Math.ceil(standardTotal / seatsPerRow);
 
   const rows: ClassroomLayout['rows'] = [];
   const allSeats: SeatCell[] = [];
-  let remaining = total;
+  let remaining = standardTotal;
 
   for (let r = 0; r < rowCount; r += 1) {
     const letter = String.fromCharCode(65 + r);
@@ -87,6 +91,7 @@ function buildClassroomSeats(maxStudents: number): ClassroomLayout {
         rowIdx: r,
         colDistFromAisle: leftCount - 1 - i,
         color,
+        isFlex: false,
       };
       left.push(cell);
       allSeats.push(cell);
@@ -99,13 +104,44 @@ function buildClassroomSeats(maxStudents: number): ClassroomLayout {
         rowIdx: r,
         colDistFromAisle: j,
         color,
+        isFlex: false,
       };
       right.push(cell);
       allSeats.push(cell);
     }
 
-    rows.push({ letter, color, left, right });
+    rows.push({ letter, color, isFlexRow: false, left, right });
     remaining -= rowCapacity;
+  }
+
+  if (flexExtraSeats > 0) {
+    const flexLeftCount = Math.ceil(flexExtraSeats / 2);
+    const flexRightCount = flexExtraSeats - flexLeftCount;
+    const left: SeatCell[] = [];
+    const right: SeatCell[] = [];
+    for (let i = 0; i < flexLeftCount; i += 1) {
+      const cell: SeatCell = {
+        code: `+${i + 1}`,
+        rowIdx: rowCount,
+        colDistFromAisle: flexLeftCount - 1 - i,
+        color: '#fadc65',
+        isFlex: true,
+      };
+      left.push(cell);
+      allSeats.push(cell);
+    }
+    for (let j = 0; j < flexRightCount; j += 1) {
+      const cell: SeatCell = {
+        code: `+${flexLeftCount + j + 1}`,
+        rowIdx: rowCount,
+        colDistFromAisle: j,
+        color: '#fadc65',
+        isFlex: true,
+      };
+      right.push(cell);
+      allSeats.push(cell);
+    }
+    rows.push({ letter: '+', color: '#fadc65', isFlexRow: true, left, right });
   }
 
   return { rows, allSeats };
@@ -120,16 +156,24 @@ function computeCenterOutwardBooked(
   if (target === 0) return new Set();
 
   const rand = mulberry32(seed);
-  const centerRow = (layout.rows.length - 1) / 2;
+  const standardSeats = layout.allSeats.filter((s) => !s.isFlex);
+  const flexSeats = layout.allSeats.filter((s) => s.isFlex);
+  const centerRow = Math.max(0, (layout.rows.filter((r) => !r.isFlexRow).length - 1) / 2);
 
-  const scored = layout.allSeats.map((seat) => {
+  const scoredStandard = standardSeats.map((seat) => {
     const dist = Math.hypot(seat.rowIdx - centerRow, seat.colDistFromAisle * 0.9);
-    const jitter = rand() * 0.95;
-    return { code: seat.code, score: dist + jitter };
+    return { code: seat.code, score: dist + rand() * 0.95 };
   });
+  scoredStandard.sort((a, b) => a.score - b.score);
 
-  scored.sort((a, b) => a.score - b.score);
-  return new Set(scored.slice(0, target).map((item) => item.code));
+  const chosen = scoredStandard.slice(0, Math.min(target, standardSeats.length)).map((s) => s.code);
+  const overflowNeeded = target - chosen.length;
+  if (overflowNeeded > 0) {
+    for (let i = 0; i < Math.min(overflowNeeded, flexSeats.length); i += 1) {
+      chosen.push(flexSeats[i].code);
+    }
+  }
+  return new Set(chosen);
 }
 
 export default function AeonLanding({
@@ -146,8 +190,13 @@ export default function AeonLanding({
 }) {
   const openClasses = classes.filter((item) => item.status === 'OPEN');
   const [dayPairFilter, setDayPairFilter] = useState<DayPairKey>('ALL');
+  const [catFilter, setCatFilter] = useState<'ALL' | CourseCategory>('ALL');
+  const [sizeFilter, setSizeFilter] = useState<SizeFilter>('ALL');
+  const [showAllMobile, setShowAllMobile] = useState(false);
+
   const [selectedClassId, setSelectedClassId] = useState<string>(openClasses[0]?.id ?? classes[0]?.id ?? '');
   const [previewFill, setPreviewFill] = useState(false);
+  const [manualFlexOn, setManualFlexOn] = useState(false);
   const [shuffleTick, setShuffleTick] = useState(1);
   const [selectedSeatCode, setSelectedSeatCode] = useState<string>('');
 
@@ -168,25 +217,38 @@ export default function AeonLanding({
   }, [openClasses]);
 
   const visibleClasses = useMemo(() => {
-    if (dayPairFilter === 'ALL') return openClasses;
-    return openClasses.filter((cls) => detectDayPair(cls.schedule_text) === dayPairFilter);
-  }, [openClasses, dayPairFilter]);
+    return openClasses.filter((cls) => {
+      if (dayPairFilter !== 'ALL' && detectDayPair(cls.schedule_text) !== dayPairFilter) return false;
+      if (catFilter !== 'ALL' && cls.category !== catFilter) return false;
+      if (sizeFilter === 'SMALL' && cls.max_students > 16) return false;
+      if (sizeFilter === 'LARGE' && cls.max_students <= 16) return false;
+      return true;
+    });
+  }, [openClasses, dayPairFilter, catFilter, sizeFilter]);
 
   const selectedClass = useMemo(
-    () => openClasses.find((c) => c.id === selectedClassId) ?? openClasses[0] ?? classes[0],
-    [openClasses, classes, selectedClassId]
+    () => openClasses.find((c) => c.id === selectedClassId) ?? visibleClasses[0] ?? openClasses[0] ?? classes[0],
+    [openClasses, visibleClasses, classes, selectedClassId]
   );
 
   const activeDayPair = selectedClass ? detectDayPair(selectedClass.schedule_text) : 'T2-T4';
+  const roomCode = selectedClass ? extractRoomCode(selectedClass.schedule_text) : null;
+  const roomSpec = getRoomSpec(roomCode);
+  const maxFlexAllowed = roomSpec?.maxFlexExtra ?? 2;
+
+  const isNaturalOverflow = Boolean(selectedClass && selectedClass.enrolled_count >= selectedClass.max_students);
+  const flexExtraSeats = manualFlexOn || isNaturalOverflow
+    ? Math.max(maxFlexAllowed, selectedClass ? Math.max(0, selectedClass.enrolled_count - selectedClass.max_students + 1) : 2)
+    : 0;
 
   const classroom = useMemo(
-    () => buildClassroomSeats(selectedClass?.max_students ?? 12),
-    [selectedClass]
+    () => buildClassroomSeats(selectedClass?.max_students ?? 12, flexExtraSeats),
+    [selectedClass, flexExtraSeats]
   );
 
   const occupiedTarget = useMemo(() => {
     if (!selectedClass) return 0;
-    if (previewFill) return Math.max(1, Math.round(selectedClass.max_students * 0.75));
+    if (previewFill) return Math.max(1, Math.round(selectedClass.max_students * 0.8));
     return selectedClass.enrolled_count;
   }, [selectedClass, previewFill]);
 
@@ -199,7 +261,7 @@ export default function AeonLanding({
     if (selectedSeatCode && !bookedSeatSet.has(selectedSeatCode) && classroom.allSeats.some((s) => s.code === selectedSeatCode)) {
       return selectedSeatCode;
     }
-    const centerFirst = [...classroom.allSeats].sort((a, b) => a.colDistFromAisle - b.colDistFromAisle);
+    const centerFirst = [...classroom.allSeats].sort((a, b) => Number(a.isFlex) - Number(b.isFlex) || a.colDistFromAisle - b.colDistFromAisle);
     return centerFirst.find((s) => !bookedSeatSet.has(s.code))?.code ?? '';
   }, [selectedSeatCode, bookedSeatSet, classroom]);
 
@@ -214,6 +276,7 @@ export default function AeonLanding({
   function handleSelectClass(cls: PublicClass) {
     setSelectedClassId(cls.id);
     setSelectedSeatCode('');
+    setManualFlexOn(false);
   }
 
   function handleSelectDayPair(pair: DayPairKey) {
@@ -223,6 +286,7 @@ export default function AeonLanding({
       if (firstMatch) {
         setSelectedClassId(firstMatch.id);
         setSelectedSeatCode('');
+        setManualFlexOn(false);
       }
     }
   }
@@ -263,23 +327,23 @@ export default function AeonLanding({
             <p>{content.lead}</p>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
               <a href="#studio" className="aeon-btn aeon-btn-black">
-                <span>Chọn lịch &amp; chỗ ngồi</span>
+                <span>Xem {openClasses.length} lớp đang mở</span>
                 <ArrowRight size={15} aria-hidden="true" />
               </a>
               <Link href="/tests" className="aeon-btn">Thi thử miễn phí</Link>
             </div>
             <div className="aeon-stat-strip">
               <div className="aeon-stat-box">
-                <strong>{openClasses.length}</strong>
-                <span>Lớp đang mở</span>
+                <strong>4 Tầng · 7 Phòng</strong>
+                <span>4 nhỏ (12–16) · 3 lớn (24–26)</span>
               </div>
               <div className="aeon-stat-box">
-                <strong>{courses.length}</strong>
-                <span>Chương trình</span>
+                <strong>{openClasses.length} Lớp mở</strong>
+                <span>Kín lịch T2–CN</span>
               </div>
               <div className="aeon-stat-box">
-                <strong>{tests.length}</strong>
-                <span>Đề thi miễn phí</span>
+                <strong>+{maxFlexAllowed} Ghế phụ</strong>
+                <span>Hỗ trợ ghép thêm khi đầy</span>
               </div>
             </div>
           </div>
@@ -293,14 +357,34 @@ export default function AeonLanding({
           </div>
         </section>
 
+        {/* Facility Strip */}
+        <section className="aeon-facility-strip" aria-label="Quy mô phòng học 4 tầng">
+          <div className="aeon-facility-tile" style={{ borderLeftColor: '#cefa69' }}>
+            <strong>Tầng 1 · P101, P102</strong>
+            <span>2 phòng nhỏ (12–14 học viên)</span>
+          </div>
+          <div className="aeon-facility-tile" style={{ borderLeftColor: '#73e5ea' }}>
+            <strong>Tầng 2 · P201, P202</strong>
+            <span>2 phòng nhỏ (14–16 học viên)</span>
+          </div>
+          <div className="aeon-facility-tile" style={{ borderLeftColor: '#707efa' }}>
+            <strong>Tầng 3 · P301, P302</strong>
+            <span>2 phòng lớn (24–26 học viên)</span>
+          </div>
+          <div className="aeon-facility-tile" style={{ borderLeftColor: '#e476fa' }}>
+            <strong>Tầng 4 · Hội trường P401</strong>
+            <span>Phòng lớn 26 chỗ (+4 ghế phụ)</span>
+          </div>
+        </section>
+
         {/* Day-Pair Schedule Strip */}
         <section id="studio" className="aeon-pair-bar" aria-label="Lọc theo cặp ngày học">
           <div>
             <strong style={{ fontSize: '1.05rem', textTransform: 'uppercase', display: 'block' }}>
-              Chọn cặp ngày &amp; lớp học
+              Chọn cặp ngày &amp; lớp học ({visibleClasses.length} lớp khớp)
             </strong>
             <span style={{ fontSize: '.84rem', color: 'var(--aeon-muted)' }}>
-              Đang xem lịch: <strong>{DAY_PAIRS.find((p) => p.key === (dayPairFilter === 'ALL' ? activeDayPair : dayPairFilter))?.label}</strong>
+              Lớp đang xem: <strong>{selectedClass?.name}</strong> ({activeDayPair})
             </span>
           </div>
           <div className="aeon-pair-strip" role="group" aria-label="Cặp ngày học trong tuần">
@@ -322,70 +406,125 @@ export default function AeonLanding({
           </div>
         </section>
 
+        {/* Sub-filters: Course Category + Room Size */}
+        <div className="aeon-subfilters">
+          <div className="aeon-subfilter-group" role="group" aria-label="Lọc theo chương trình">
+            <button type="button" className={catFilter === 'ALL' ? 'aeon-btn aeon-btn-black aeon-btn-sm' : 'aeon-btn aeon-btn-sm'} onClick={() => setCatFilter('ALL')}>
+              Tất cả môn
+            </button>
+            {(Object.keys(categories) as CourseCategory[]).map((key) => (
+              <button
+                key={key}
+                type="button"
+                className={catFilter === key ? 'aeon-btn aeon-btn-black aeon-btn-sm' : 'aeon-btn aeon-btn-sm'}
+                onClick={() => setCatFilter(key)}
+              >
+                {categories[key]}
+              </button>
+            ))}
+          </div>
+
+          <div className="aeon-subfilter-group" role="group" aria-label="Lọc theo quy mô phòng">
+            <button type="button" className={sizeFilter === 'ALL' ? 'aeon-btn aeon-btn-black aeon-btn-sm' : 'aeon-btn aeon-btn-sm'} onClick={() => setSizeFilter('ALL')}>
+              Mọi phòng
+            </button>
+            <button type="button" className={sizeFilter === 'SMALL' ? 'aeon-btn aeon-btn-black aeon-btn-sm' : 'aeon-btn aeon-btn-sm'} onClick={() => setSizeFilter('SMALL')}>
+              Phòng nhỏ (12–16)
+            </button>
+            <button type="button" className={sizeFilter === 'LARGE' ? 'aeon-btn aeon-btn-black aeon-btn-sm' : 'aeon-btn aeon-btn-sm'} onClick={() => setSizeFilter('LARGE')}>
+              Phòng lớn (24–26)
+            </button>
+          </div>
+        </div>
+
         {/* 2-Column Interactive Class Studio */}
         <section className="aeon-studio">
-          <div className="aeon-class-list" aria-label="Danh sách lớp đang mở">
-            {visibleClasses.length > 0 ? (
-              visibleClasses.map((cls) => {
-                const isSelected = selectedClass?.id === cls.id;
-                const seatsLeft = remainingSeats(cls);
-                const pair = detectDayPair(cls.schedule_text);
-                return (
+          <div>
+            <div className="aeon-class-list" aria-label="Danh sách lớp đang mở">
+              {visibleClasses.length > 0 ? (
+                (showAllMobile ? visibleClasses : visibleClasses.slice(0, 8)).map((cls) => {
+                  const isSelected = selectedClass?.id === cls.id;
+                  const seatsLeft = remainingSeats(cls);
+                  const pair = detectDayPair(cls.schedule_text);
+                  const rCode = extractRoomCode(cls.schedule_text);
+                  const spec = getRoomSpec(rCode);
+                  const isOverflow = cls.enrolled_count > cls.max_students;
+                  return (
+                    <button
+                      key={cls.id}
+                      type="button"
+                      className="aeon-class-card"
+                      aria-pressed={isSelected}
+                      onClick={() => handleSelectClass(cls)}
+                    >
+                      <div className="aeon-class-head">
+                        <span>{pair} · {spec ? `Tầng ${spec.floor} (${spec.code})` : cls.level_label}</span>
+                        <span>{cls.enrolled_count}/{cls.max_students} HV</span>
+                      </div>
+                      <div className="aeon-class-body">
+                        <div className="aeon-class-title">{cls.name}</div>
+                        <div className="aeon-class-facts">
+                          <span><strong>{cls.course_title}</strong></span>
+                          <span>Học phí <strong>{formatTuition(cls.tuition_fee)}</strong></span>
+                        </div>
+                        <div className="aeon-class-facts">
+                          <span><CalendarDays size={13} style={{ display: 'inline', verticalAlign: 'text-bottom' }} aria-hidden="true" /> {localDate(cls.start_date)}</span>
+                          <span><Clock3 size={13} style={{ display: 'inline', verticalAlign: 'text-bottom' }} aria-hidden="true" /> {cls.schedule_text}</span>
+                        </div>
+                        <progress className="aeon-progress" value={Math.min(cls.max_students, seatsLeft)} max={cls.max_students} />
+                        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '.78rem', fontWeight: 700 }}>
+                          <span>GV {cls.teacher_name}</span>
+                          {isOverflow ? (
+                            <span style={{ color: '#9b1c1c' }}>Đã kê +{cls.enrolled_count - cls.max_students} ghế phụ</span>
+                          ) : seatsLeft === 0 ? (
+                            <span style={{ color: '#9b1c1c' }}>Đủ {cls.max_students} chỗ (kê thêm được)</span>
+                          ) : (
+                            <span style={{ color: 'var(--aeon-purple)' }}>Còn {seatsLeft} chỗ</span>
+                          )}
+                        </div>
+                      </div>
+                    </button>
+                  );
+                })
+              ) : (
+                <div className="aeon-block-box">
+                  <strong>Không có lớp khớp bộ lọc hiện tại</strong>
                   <button
-                    key={cls.id}
                     type="button"
-                    className="aeon-class-card"
-                    aria-pressed={isSelected}
-                    onClick={() => handleSelectClass(cls)}
+                    className="aeon-btn aeon-btn-black aeon-btn-sm"
+                    style={{ width: 'fit-content' }}
+                    onClick={() => { setDayPairFilter('ALL'); setCatFilter('ALL'); setSizeFilter('ALL'); }}
                   >
-                    <div className="aeon-class-head">
-                      <span>{pair} · {cls.level_label}</span>
-                      <span>{cls.enrolled_count}/{cls.max_students} học viên</span>
-                    </div>
-                    <div className="aeon-class-body">
-                      <div className="aeon-class-title">{cls.name}</div>
-                      <div className="aeon-class-facts">
-                        <span>Khóa: <strong>{cls.course_title}</strong></span>
-                        <span>Học phí: <strong>{formatTuition(cls.tuition_fee)}</strong></span>
-                        <span>Thời lượng: <strong>{cls.duration_text ?? 'Liên hệ'}</strong></span>
-                      </div>
-                      <div className="aeon-class-facts">
-                        <span><CalendarDays size={13} style={{ display: 'inline', verticalAlign: 'text-bottom' }} aria-hidden="true" /> {localDate(cls.start_date)}</span>
-                        <span><Clock3 size={13} style={{ display: 'inline', verticalAlign: 'text-bottom' }} aria-hidden="true" /> {cls.schedule_text}</span>
-                      </div>
-                      <progress className="aeon-progress" value={seatsLeft} max={cls.max_students} />
-                      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '.8rem', fontWeight: 700 }}>
-                        <span>GV {cls.teacher_name}</span>
-                        <span style={{ color: 'var(--aeon-purple)' }}>Còn {seatsLeft} chỗ</span>
-                      </div>
-                    </div>
+                    Đặt lại bộ lọc
                   </button>
-                );
-              })
-            ) : (
-              <div className="aeon-block-box">
-                <strong>Chưa có lớp khai giảng ở cặp ngày {dayPairFilter}</strong>
-                <span style={{ fontSize: '.88rem', color: 'var(--aeon-muted)' }}>
-                  Bạn có thể bấm “Tất cả lịch” để xem các lớp đang mở hoặc nhắn trung tâm xếp lịch riêng.
-                </span>
-                <button type="button" className="aeon-btn aeon-btn-black aeon-btn-sm" style={{ width: 'fit-content' }} onClick={() => setDayPairFilter('ALL')}>
-                  Xem tất cả lịch
-                </button>
-              </div>
+                </div>
+              )}
+            </div>
+            {visibleClasses.length > 8 && (
+              <button
+                type="button"
+                className="aeon-btn aeon-btn-sm"
+                style={{ width: '100%', marginTop: 10 }}
+                onClick={() => setShowAllMobile((v) => !v)}
+              >
+                {showAllMobile ? 'Thu gọn danh sách' : `Xem thêm ${visibleClasses.length - 8} lớp nữa`}
+              </button>
             )}
           </div>
 
           {selectedClass && (
             <div className="aeon-seat-panel">
               <div className="aeon-booking-banner">
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
                   <span className="aeon-tag aeon-tag-lime">{activeDayPair}</span>
-                  <span className="aeon-tag aeon-tag-amber">{selectedClass.max_students} chỗ tối đa</span>
+                  <span className="aeon-tag aeon-tag-amber">
+                    {roomSpec ? `Tầng ${roomSpec.floor} · ${roomSpec.code} (${roomSpec.sizeTier === 'SMALL' ? 'Phòng nhỏ' : 'Phòng lớn'})` : `${selectedClass.max_students} chỗ`}
+                  </span>
                 </div>
                 <h2>{selectedClass.course_title} — {selectedClass.name}</h2>
                 <div className="aeon-booking-meta">
                   <span><MapPin size={14} style={{ display: 'inline', verticalAlign: 'text-bottom' }} aria-hidden="true" /> {selectedClass.campus}</span>
-                  <span><Users size={14} style={{ display: 'inline', verticalAlign: 'text-bottom' }} aria-hidden="true" /> Đang học: {occupiedTarget}/{selectedClass.max_students}</span>
+                  <span><Users size={14} style={{ display: 'inline', verticalAlign: 'text-bottom' }} aria-hidden="true" /> Sĩ số: {occupiedTarget}/{selectedClass.max_students}{flexExtraSeats > 0 ? ` (+${flexExtraSeats} ghế phụ)` : ''}</span>
                 </div>
               </div>
 
@@ -404,7 +543,15 @@ export default function AeonLanding({
                       className={previewFill ? 'aeon-btn aeon-btn-black aeon-btn-sm' : 'aeon-btn aeon-btn-sm'}
                       onClick={() => setPreviewFill(true)}
                     >
-                      Mô phỏng 75%
+                      Mô phỏng 80%
+                    </button>
+                    <button
+                      type="button"
+                      className={flexExtraSeats > 0 ? 'aeon-btn aeon-btn-black aeon-btn-sm' : 'aeon-btn aeon-btn-sm'}
+                      onClick={() => setManualFlexOn((v) => !v)}
+                    >
+                      <Plus size={13} aria-hidden="true" />
+                      <span>Kê thêm ghế</span>
                     </button>
                   </div>
                   <button
@@ -422,7 +569,7 @@ export default function AeonLanding({
                 <div className="aeon-board-bar" aria-hidden="true" />
                 <div className="aeon-board-label">Bảng giáo viên</div>
 
-                {/* 2-Wing Classroom Seat Map with Center Aisle Line */}
+                {/* 2-Wing Classroom Seat Map with Center Aisle Line (Zero Scrollbar) */}
                 <div className="aeon-matrix" role="group" aria-label="Sơ đồ lớp học 2 dãy có lối đi giữa">
                   {classroom.rows.map((row) => (
                     <div key={row.letter} className="aeon-aisle-row">
@@ -436,10 +583,10 @@ export default function AeonLanding({
                               key={seat.code}
                               type="button"
                               disabled={isBooked}
-                              style={!isBooked && !isSelected ? { background: seat.color } : undefined}
-                              className={`aeon-seat ${isSelected ? 'aeon-seat-selected' : ''} ${isBooked ? 'aeon-seat-booked' : ''}`}
+                              style={!isBooked && !isSelected && !seat.isFlex ? { background: seat.color } : undefined}
+                              className={`aeon-seat ${seat.isFlex ? 'aeon-seat-flex' : ''} ${isSelected ? 'aeon-seat-selected' : ''} ${isBooked ? 'aeon-seat-booked' : ''}`}
                               aria-pressed={isSelected}
-                              aria-label={`Chỗ ${seat.code}${isBooked ? ' (Đã có học viên)' : ''}`}
+                              aria-label={`Chỗ ${seat.code}${seat.isFlex ? ' (Ghế phụ)' : ''}${isBooked ? ' (Đã có học viên)' : ''}`}
                               onClick={() => setSelectedSeatCode(seat.code)}
                             >
                               {isBooked ? '×' : seat.code}
@@ -459,10 +606,10 @@ export default function AeonLanding({
                               key={seat.code}
                               type="button"
                               disabled={isBooked}
-                              style={!isBooked && !isSelected ? { background: seat.color } : undefined}
-                              className={`aeon-seat ${isSelected ? 'aeon-seat-selected' : ''} ${isBooked ? 'aeon-seat-booked' : ''}`}
+                              style={!isBooked && !isSelected && !seat.isFlex ? { background: seat.color } : undefined}
+                              className={`aeon-seat ${seat.isFlex ? 'aeon-seat-flex' : ''} ${isSelected ? 'aeon-seat-selected' : ''} ${isBooked ? 'aeon-seat-booked' : ''}`}
                               aria-pressed={isSelected}
-                              aria-label={`Chỗ ${seat.code}${isBooked ? ' (Đã có học viên)' : ''}`}
+                              aria-label={`Chỗ ${seat.code}${seat.isFlex ? ' (Ghế phụ)' : ''}${isBooked ? ' (Đã có học viên)' : ''}`}
                               onClick={() => setSelectedSeatCode(seat.code)}
                             >
                               {isBooked ? '×' : seat.code}
@@ -474,7 +621,7 @@ export default function AeonLanding({
                   ))}
                 </div>
 
-                {/* Clean 3-Item Legend */}
+                {/* Clean Legend */}
                 <div className="aeon-legend-3">
                   <div className="aeon-legend-item">
                     <span className="aeon-swatch" style={{ background: '#73e5ea' }} />
@@ -488,6 +635,12 @@ export default function AeonLanding({
                     <span className="aeon-swatch" style={{ background: '#e3e3e3', color: '#6b6b6b' }}>×</span>
                     <span>Đã đăng ký</span>
                   </div>
+                  {flexExtraSeats > 0 && (
+                    <div className="aeon-legend-item">
+                      <span className="aeon-swatch" style={{ background: '#fadc65', border: '2px dashed #0d0d0d' }}>+</span>
+                      <span>Ghế phụ kê thêm</span>
+                    </div>
+                  )}
                 </div>
               </div>
 

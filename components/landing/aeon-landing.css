@@ -315,19 +315,65 @@
   outline-offset: 2px;
 }
 
+/* Facility Summary Strip + Subfilters */
+.aeon-facility-strip {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 20px;
+}
+
+.aeon-facility-tile {
+  background: var(--aeon-block);
+  padding: 12px 14px;
+  border-left: 4px solid var(--aeon-ink);
+  display: grid;
+  gap: 2px;
+}
+
+.aeon-facility-tile strong {
+  font-size: .96rem;
+  font-weight: 900;
+  text-transform: uppercase;
+}
+
+.aeon-facility-tile span {
+  font-size: .78rem;
+  color: var(--aeon-muted);
+}
+
+.aeon-subfilters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--aeon-line);
+}
+
+.aeon-subfilter-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
 /* 2-Column Interactive Class Studio */
 .aeon-studio {
   display: grid;
   grid-template-columns: minmax(0, .95fr) minmax(0, 1.05fr);
   gap: 24px;
-  padding: 28px 0 36px;
+  padding: 24px 0 36px;
   border-bottom: 1px solid var(--aeon-line);
   align-items: start;
 }
 
 .aeon-class-list {
   display: grid;
-  gap: 12px;
+  gap: 10px;
+  max-height: 640px;
+  overflow-y: auto;
+  padding-right: 4px;
 }
 
 .aeon-class-card {
@@ -470,14 +516,14 @@
   color: var(--aeon-muted);
 }
 
-/* 2-Wing Classroom Matrix with Center Aisle */
+/* 2-Wing Classroom Matrix with Center Aisle (Zero Scrollbar) */
 .aeon-matrix {
   display: grid;
   gap: 8px;
   justify-items: center;
-  max-width: 100%;
-  overflow-x: auto;
-  padding: 2px 4px;
+  width: 100%;
+  overflow: visible;
+  padding: 2px 0;
 }
 
 .aeon-aisle-row {
@@ -492,19 +538,18 @@
 }
 
 .aeon-aisle-divider {
-  width: 24px;
-  height: 28px;
+  width: 22px;
+  align-self: stretch;
   display: flex;
   align-items: center;
   justify-content: center;
-  position: relative;
   flex-shrink: 0;
 }
 
 .aeon-aisle-divider::before {
   content: "";
   width: 2px;
-  height: 36px;
+  height: 100%;
   border-left: 2px dashed #c8c8c8;
 }
 
@@ -547,6 +592,11 @@
   background: var(--aeon-line) !important;
   color: #8a8a8a !important;
   cursor: not-allowed;
+}
+.aeon-seat-flex {
+  background: var(--aeon-amber) !important;
+  border: 2px dashed var(--aeon-ink);
+  color: var(--aeon-ink);
 }
 
 .aeon-legend-3 {
@@ -707,6 +757,8 @@
   .aeon-calc-grid {
     grid-template-columns: minmax(0, 1fr);
   }
+  .aeon-class-list { max-height: none; overflow-y: visible; padding-right: 0; }
+  .aeon-facility-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .aeon-seat-panel { position: static; }
   .aeon-books-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }

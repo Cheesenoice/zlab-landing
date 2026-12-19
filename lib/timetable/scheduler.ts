@@ -1,5 +1,8 @@
 import type { DatabaseSync } from 'node:sqlite';
 import type { TimetableSlot } from '../types/zlab.ts';
+import { PHYSICAL_ROOM_CODES } from './rooms.ts';
+
+export { CAMPUS_ROOMS, extractRoomCode, getRoomSpec, type CampusRoomSpec } from './rooms.ts';
 
 export type TimetableDay = TimetableSlot['day_of_week'];
 export type TimetableCandidate = Pick<TimetableSlot,
@@ -16,7 +19,7 @@ export type TimetableSuggestion = Pick<TimetableCandidate, 'day_of_week' | 'star
 };
 
 export const DAYS = [1, 2, 3, 4, 5, 6, 7] as const;
-export const DEFAULT_ROOMS = ['P101', 'P102', 'P201', 'P202', 'Online'] as const;
+export const DEFAULT_ROOMS = [...PHYSICAL_ROOM_CODES, 'Online'] as const;
 const SHIFTS = [
   ['08:00', '10:00'],
   ['14:00', '16:00'],

@@ -8,6 +8,7 @@ import { seedAssignments } from './seed-assignments.ts';
 import { seedIeltsPractice } from './seed-ielts.ts';
 import { seedIeltsV3 } from './seed-ielts-v3.ts';
 import { seedTimetable } from './seed-timetable.ts';
+import { seedDenseCampus } from './seed-dense-campus.ts';
 
 const globalForDb = globalThis as typeof globalThis & { zlabDatabase?: DatabaseSync };
 
@@ -45,6 +46,7 @@ export function getDb(): DatabaseSync {
     initializeSeed(db, 'seed_assignments_v1', () => seedAssignments(db));
     initializeSeed(db, 'seed_ielts_v1', () => seedIeltsPractice(db));
     initializeSeed(db, 'seed_ielts_v3', () => seedIeltsV3(db));
+    initializeSeed(db, 'seed_dense_campus_v1', () => seedDenseCampus(db));
   } catch (error) {
     db.close();
     throw error;
