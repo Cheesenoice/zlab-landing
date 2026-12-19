@@ -15,11 +15,12 @@ export type LandingConceptKey =
   | 'campus'
   | 'dol-hub'
   | 'teen-studio'
+  | 'aeon'
   | 'widgets';
 
 export function ConceptSwitcher({ current }: { current: LandingConceptKey }) {
   const links: { key: LandingConceptKey; href: string; label: string }[] = [
-    { key: 'index', href: '/landing-lab', label: 'So sánh (8)' },
+    { key: 'index', href: '/landing-lab', label: 'So sánh (9)' },
     { key: 'zim', href: '/landing-lab/zim', label: '1. ZIM' },
     { key: 'editorial', href: '/landing-lab/editorial', label: '2. Editorial' },
     { key: 'prep', href: '/landing-lab/prep', label: '3. Prep' },
@@ -28,6 +29,7 @@ export function ConceptSwitcher({ current }: { current: LandingConceptKey }) {
     { key: 'campus', href: '/landing-lab/campus', label: '6. Campus' },
     { key: 'dol-hub', href: '/landing-lab/dol-hub', label: '7. DOL Hub' },
     { key: 'teen-studio', href: '/landing-lab/teen-studio', label: '8. Teen' },
+    { key: 'aeon', href: '/landing-lab/aeon', label: '9. AEON' },
     { key: 'widgets', href: '/landing-lab/widgets', label: 'Widgets (8)' },
   ];
   return (

@@ -1,0 +1,754 @@
+.aeon-root {
+  --aeon-white: #ffffff;
+  --aeon-ink: #0d0d0d;
+  --aeon-black: #000000;
+  --aeon-block: #f2f2f2;
+  --aeon-line: #e3e3e3;
+  --aeon-muted: #6b6b6b;
+  --aeon-purple: #707efa;
+  --aeon-purple-hover: #555dd4;
+  --aeon-lime: #cefa69;
+  --aeon-cyan: #73e5ea;
+  --aeon-pink: #e476fa;
+  --aeon-coral: #fa6e66;
+  --aeon-amber: #fadc65;
+  background: var(--aeon-white);
+  color: var(--aeon-ink);
+  min-height: 100vh;
+}
+
+.aeon-root *,
+.aeon-root *::before,
+.aeon-root *::after {
+  box-sizing: border-box;
+}
+
+.aeon-wrap {
+  max-width: 980px;
+  margin: 0 auto;
+  padding-inline: 20px;
+}
+
+/* Header */
+.aeon-header {
+  background: var(--aeon-white);
+  border-bottom: 1px solid var(--aeon-line);
+  position: sticky;
+  top: 0;
+  z-index: 20;
+}
+
+.aeon-header-inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 68px;
+}
+
+.aeon-wordmark {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  text-decoration: none;
+  color: var(--aeon-black);
+  font-weight: 900;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  font-size: 1.08rem;
+}
+
+.aeon-wordmark-box {
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  background: var(--aeon-black);
+  color: var(--aeon-white);
+  font-size: .88rem;
+  font-weight: 900;
+  letter-spacing: .08em;
+}
+
+.aeon-nav {
+  display: flex;
+  align-items: center;
+  gap: 22px;
+}
+
+.aeon-nav a {
+  color: var(--aeon-black);
+  text-decoration: none;
+  font-size: .94rem;
+  font-weight: 500;
+}
+
+.aeon-nav a:hover {
+  color: var(--aeon-purple);
+}
+
+.aeon-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+/* Sharp Square Buttons */
+.aeon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 44px;
+  padding: 0 18px;
+  border-radius: 0;
+  border: 1px solid var(--aeon-ink);
+  background: var(--aeon-white);
+  color: var(--aeon-ink);
+  font: inherit;
+  font-size: .88rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: .03em;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease;
+}
+
+.aeon-btn:hover {
+  background: var(--aeon-block);
+}
+
+.aeon-btn-black {
+  background: var(--aeon-ink);
+  color: var(--aeon-white);
+  border-color: var(--aeon-ink);
+}
+
+.aeon-btn-black:hover {
+  background: #2b2b2b;
+  border-color: #2b2b2b;
+}
+
+.aeon-btn-lg {
+  height: 48px;
+  padding: 0 24px;
+  font-size: .94rem;
+}
+
+.aeon-btn:focus-visible {
+  outline: 2px solid var(--aeon-purple);
+  outline-offset: 2px;
+}
+
+/* Geometric Hero Banner */
+.aeon-banner {
+  position: relative;
+  background: var(--aeon-purple);
+  color: var(--aeon-white);
+  overflow: hidden;
+  padding: 40px 28px;
+  margin-top: 20px;
+}
+
+.aeon-banner-shards {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.aeon-banner-content {
+  position: relative;
+  z-index: 2;
+  max-width: 640px;
+  display: grid;
+  gap: 12px;
+}
+
+.aeon-tag {
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  padding: 3px 9px;
+  border-radius: 0;
+  font-size: .76rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: .04em;
+}
+
+.aeon-tag-lime { background: var(--aeon-lime); color: var(--aeon-ink); }
+.aeon-tag-amber { background: var(--aeon-amber); color: var(--aeon-ink); }
+.aeon-tag-coral { background: var(--aeon-coral); color: var(--aeon-white); }
+.aeon-tag-cyan { background: var(--aeon-cyan); color: var(--aeon-ink); }
+.aeon-tag-pink { background: var(--aeon-pink); color: var(--aeon-ink); }
+
+.aeon-banner h1 {
+  margin: 0;
+  font-size: clamp(1.8rem, 3.6vw, 2.75rem);
+  font-weight: 900;
+  line-height: 1.06;
+  letter-spacing: -.02em;
+  text-transform: uppercase;
+}
+
+.aeon-banner p {
+  margin: 0;
+  font-size: 1rem;
+  line-height: 1.55;
+  color: rgba(255, 255, 255, .92);
+}
+
+/* Centered Campus Bar */
+.aeon-campus-bar {
+  max-width: 440px;
+  height: 48px;
+  margin: 22px auto 0;
+  background: var(--aeon-block);
+  color: var(--aeon-ink);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 0 16px;
+  font-size: .92rem;
+  font-weight: 700;
+}
+
+/* Category Tabs */
+.aeon-tabs {
+  display: flex;
+  border-bottom: 1px solid var(--aeon-line);
+  margin-top: 26px;
+}
+
+.aeon-tab {
+  flex: 1;
+  padding: 14px 12px;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  margin-bottom: -1px;
+  background: transparent;
+  color: var(--aeon-muted);
+  font: inherit;
+  font-size: .96rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: color 150ms ease, border-color 150ms ease;
+}
+
+.aeon-tab[aria-selected="true"] {
+  color: var(--aeon-black);
+  font-weight: 800;
+  border-bottom-color: var(--aeon-black);
+}
+
+.aeon-tab:focus-visible {
+  outline: 2px solid var(--aeon-purple);
+  outline-offset: -2px;
+}
+
+/* Square Day Strip */
+.aeon-day-strip {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  overflow-x: auto;
+  padding: 20px 0;
+  border-bottom: 1px solid var(--aeon-line);
+  scrollbar-width: none;
+}
+
+.aeon-day-strip::-webkit-scrollbar { display: none; }
+
+.aeon-day-col {
+  min-width: 58px;
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+}
+
+.aeon-day-month {
+  font-size: .74rem;
+  font-weight: 700;
+  color: var(--aeon-ink);
+}
+
+.aeon-day-btn {
+  width: 48px;
+  height: 48px;
+  border-radius: 0;
+  border: 0;
+  background: var(--aeon-white);
+  color: var(--aeon-black);
+  font: inherit;
+  font-size: 1.35rem;
+  font-weight: 800;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+
+.aeon-day-btn:hover { background: var(--aeon-block); }
+.aeon-day-btn[aria-pressed="true"] { background: var(--aeon-black); color: var(--aeon-white); }
+.aeon-day-btn:focus-visible { outline: 2px solid var(--aeon-purple); outline-offset: 2px; }
+
+.aeon-day-label {
+  font-size: .72rem;
+  font-weight: 700;
+  color: var(--aeon-ink);
+}
+
+.aeon-day-col[data-promo="true"] .aeon-day-month,
+.aeon-day-col[data-promo="true"] .aeon-day-btn:not([aria-pressed="true"]),
+.aeon-day-col[data-promo="true"] .aeon-day-label {
+  color: var(--aeon-pink);
+}
+
+/* Course & Showtime Rows */
+.aeon-course-row {
+  padding: 28px 0;
+  border-bottom: 1px solid var(--aeon-line);
+  display: grid;
+  gap: 20px;
+}
+
+.aeon-course-top {
+  display: flex;
+  gap: 20px;
+  align-items: flex-start;
+}
+
+.aeon-poster {
+  width: 120px;
+  height: 176px;
+  flex-shrink: 0;
+  border-radius: 0;
+  overflow: hidden;
+  background: var(--aeon-block);
+}
+
+.aeon-poster img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.aeon-course-info {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.aeon-course-info h2 {
+  margin: 0;
+  font-size: clamp(1.35rem, 2.5vw, 1.85rem);
+  font-weight: 800;
+  text-transform: uppercase;
+  line-height: 1.15;
+  letter-spacing: -.015em;
+}
+
+.aeon-meta-cols {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 28px;
+  font-size: .9rem;
+}
+
+.aeon-meta-cols div {
+  display: grid;
+  gap: 2px;
+}
+
+.aeon-meta-cols span {
+  font-size: .78rem;
+  color: var(--aeon-muted);
+}
+
+.aeon-showtime-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.aeon-showtime-card {
+  border: 1px solid var(--aeon-line);
+  border-radius: 0;
+  background: var(--aeon-white);
+  padding: 0;
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+  display: grid;
+  transition: border-color 140ms ease, background-color 140ms ease;
+}
+
+.aeon-showtime-card:hover {
+  border-color: var(--aeon-black);
+  background: #fafafa;
+}
+
+.aeon-showtime-card[aria-pressed="true"] {
+  border: 2px solid var(--aeon-purple);
+}
+
+.aeon-showtime-card:focus-visible {
+  outline: 2px solid var(--aeon-purple);
+  outline-offset: 2px;
+}
+
+.aeon-showtime-head {
+  background: var(--aeon-black);
+  color: var(--aeon-white);
+  padding: 5px 8px;
+  font-size: .74rem;
+  font-weight: 700;
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.aeon-showtime-body {
+  padding: 10px 10px 12px;
+  display: grid;
+  gap: 6px;
+}
+
+.aeon-showtime-time {
+  font-size: 1.55rem;
+  font-weight: 800;
+  line-height: 1;
+  color: var(--aeon-black);
+}
+
+.aeon-showtime-sub {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  font-size: .8rem;
+  color: var(--aeon-muted);
+}
+
+.aeon-showtime-sub strong {
+  color: var(--aeon-black);
+}
+
+/* Interactive Classroom Seat Picker */
+.aeon-seat-section {
+  padding: 36px 0;
+  border-bottom: 1px solid var(--aeon-line);
+}
+
+.aeon-booking-banner {
+  background: var(--aeon-purple);
+  color: var(--aeon-white);
+  padding: 24px 26px;
+  display: grid;
+  gap: 8px;
+}
+
+.aeon-booking-banner h2 {
+  margin: 0;
+  font-size: clamp(1.35rem, 2.8vw, 1.95rem);
+  font-weight: 800;
+  text-transform: uppercase;
+  line-height: 1.1;
+}
+
+.aeon-booking-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 20px;
+  font-size: .9rem;
+  color: rgba(255, 255, 255, .94);
+}
+
+.aeon-seat-stage {
+  padding: 36px 0 24px;
+  display: grid;
+  justify-items: center;
+}
+
+.aeon-seat-heading {
+  margin: 0 0 28px;
+  font-size: clamp(1.45rem, 2.6vw, 1.95rem);
+  font-weight: 800;
+  text-align: center;
+}
+
+.aeon-screen-bar {
+  width: min(324px, 85%);
+  height: 8px;
+  background: var(--aeon-ink);
+}
+
+.aeon-screen-label {
+  margin: 10px 0 28px;
+  font-size: .88rem;
+  font-weight: 700;
+}
+
+.aeon-matrix {
+  display: grid;
+  gap: 8px;
+  justify-items: center;
+  max-width: 100%;
+  overflow-x: auto;
+  padding: 4px;
+}
+
+.aeon-matrix-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.aeon-row-letter {
+  width: 20px;
+  font-size: .78rem;
+  font-weight: 800;
+  color: var(--aeon-muted);
+  text-align: center;
+  flex-shrink: 0;
+}
+
+.aeon-seat {
+  width: 28px;
+  height: 28px;
+  border-radius: 0;
+  border: 0;
+  font: inherit;
+  font-size: .64rem;
+  font-weight: 800;
+  color: var(--aeon-black);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  position: relative;
+  transition: transform 120ms ease;
+}
+
+.aeon-seat:hover:not(:disabled) {
+  transform: scale(1.08);
+  z-index: 2;
+}
+
+.aeon-seat:focus-visible {
+  outline: 2px solid var(--aeon-ink);
+  outline-offset: 2px;
+}
+
+.aeon-seat-vip { background: var(--aeon-lime); }
+.aeon-seat-std { background: var(--aeon-cyan); }
+.aeon-seat-lab { background: var(--aeon-purple); color: var(--aeon-white); }
+.aeon-seat-couple {
+  width: 62px;
+  height: 28px;
+  background: transparent;
+  padding: 0;
+}
+.aeon-seat-selected { background: var(--aeon-ink) !important; color: var(--aeon-white) !important; }
+.aeon-seat-booked {
+  background: var(--aeon-line) !important;
+  color: var(--aeon-muted) !important;
+  cursor: not-allowed;
+  opacity: .82;
+}
+
+.aeon-legend {
+  margin-top: 26px;
+  padding-top: 20px;
+  border-top: 1px solid var(--aeon-line);
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px 18px;
+  width: 100%;
+}
+
+.aeon-legend-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: .86rem;
+  color: var(--aeon-ink);
+}
+
+.aeon-swatch {
+  width: 24px;
+  height: 24px;
+  border-radius: 0;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+}
+
+.aeon-summary-bar {
+  margin-top: 26px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 20px;
+  flex-wrap: wrap;
+}
+
+.aeon-summary-left {
+  flex: 1;
+  min-width: 220px;
+  padding-bottom: 12px;
+  border-bottom: 2px solid var(--aeon-line);
+}
+
+.aeon-summary-label {
+  font-size: .92rem;
+  font-weight: 700;
+  margin-bottom: 6px;
+}
+
+.aeon-summary-value {
+  font-size: clamp(1.35rem, 2.6vw, 1.75rem);
+  font-weight: 800;
+  line-height: 1.2;
+  color: var(--aeon-black);
+}
+
+/* Band Estimator + Book Strip */
+.aeon-calc-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 24px;
+  padding: 36px 0;
+  border-bottom: 1px solid var(--aeon-line);
+  align-items: center;
+}
+
+.aeon-block-box {
+  background: var(--aeon-block);
+  padding: 22px;
+  display: grid;
+  gap: 14px;
+}
+
+.aeon-field {
+  display: grid;
+  gap: 6px;
+}
+
+.aeon-field span {
+  font-size: .82rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: .03em;
+}
+
+.aeon-field select,
+.aeon-field input[type="range"] {
+  width: 100%;
+  border-radius: 0;
+  border: 1px solid #d9d9d9;
+  background: var(--aeon-white);
+  padding: 10px 12px;
+  font: inherit;
+}
+
+.aeon-books-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+  margin-top: 18px;
+}
+
+.aeon-book-card {
+  display: grid;
+  gap: 8px;
+  text-decoration: none;
+  color: var(--aeon-ink);
+}
+
+.aeon-book-stage {
+  padding: 18px;
+  display: grid;
+  place-items: center;
+}
+
+.aeon-book-cover {
+  width: 100%;
+  max-width: 140px;
+  aspect-ratio: 3 / 4;
+  position: relative;
+  overflow: hidden;
+  border: 2px solid var(--aeon-ink);
+}
+
+.aeon-book-cover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+/* Pure Black Footer */
+.aeon-footer {
+  background: var(--aeon-black);
+  color: var(--aeon-white);
+  padding: 48px 20px 32px;
+  margin-top: 40px;
+  text-align: center;
+}
+
+.aeon-footer-links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 14px 28px;
+  font-size: .92rem;
+  font-weight: 500;
+  margin-bottom: 28px;
+}
+
+.aeon-footer-links a {
+  color: var(--aeon-white);
+  text-decoration: none;
+}
+
+.aeon-footer-mega {
+  font-size: clamp(2.6rem, 8vw, 5.2rem);
+  font-weight: 900;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  line-height: .95;
+  margin-top: 18px;
+}
+
+@media (max-width: 900px) {
+  .aeon-nav { display: none; }
+  .aeon-showtime-grid,
+  .aeon-books-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .aeon-calc-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 600px) {
+  .aeon-course-top { flex-direction: column; }
+  .aeon-poster { width: 100%; height: 190px; }
+  .aeon-legend { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .aeon-seat { width: 24px; height: 24px; font-size: .58rem; }
+  .aeon-seat-couple { width: 54px; height: 24px; }
+  .aeon-header-inner { gap: 8px; }
+  .aeon-btn { height: 40px; padding: 0 12px; font-size: .8rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .aeon-btn, .aeon-tab, .aeon-day-btn, .aeon-showtime-card, .aeon-seat {
+    transition: none;
+  }
+}
