@@ -744,6 +744,7 @@
   .aeon-seat { width: 24px; height: 24px; font-size: .58rem; }
   .aeon-seat-couple { width: 54px; height: 24px; }
   .aeon-header-inner { gap: 8px; }
+  .aeon-wordmark > span:last-child { display: none; }
   .aeon-btn { height: 40px; padding: 0 12px; font-size: .8rem; white-space: nowrap; }
 }
 
