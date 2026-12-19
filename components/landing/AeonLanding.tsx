@@ -113,6 +113,7 @@ export default function AeonLanding({
 
   const [chatOpen, setChatOpen] = useState(false);
   const [chatCourse, setChatCourse] = useState<string | undefined>(undefined);
+  const [chatNotes, setChatNotes] = useState<string | undefined>(undefined);
 
   const visibleCourses = useMemo(() => {
     if (catTab === 'ALL') return courses;
@@ -160,8 +161,9 @@ export default function AeonLanding({
     });
   }
 
-  function openConsult(courseTitle?: string) {
+  function openConsult(courseTitle?: string, noteText?: string) {
     setChatCourse(courseTitle);
+    setChatNotes(noteText);
     setChatOpen(true);
   }
 
@@ -442,7 +444,8 @@ export default function AeonLanding({
                 style={{ minWidth: 250 }}
                 onClick={() =>
                   openConsult(
-                    `${selectedClass.course_title} — ${selectedClass.name}${selectedSeats.length ? ` (Vị trí ${selectedSeats.join(', ')})` : ''}`
+                    selectedClass.course_title,
+                    `Lớp ${selectedClass.name}${selectedSeats.length ? ` · Vị trí ${selectedSeats.join(', ')}` : ''}`
                   )
                 }
               >
@@ -570,6 +573,7 @@ export default function AeonLanding({
         onOpenChange={setChatOpen}
         courses={courses}
         preselectedCourse={chatCourse}
+        preselectedNotes={chatNotes}
       />
     </div>
   );

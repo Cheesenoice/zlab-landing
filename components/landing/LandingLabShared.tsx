@@ -47,18 +47,20 @@ export function ConceptSwitcher({ current }: { current: LandingConceptKey }) {
 export function ConsultFormFields({
   courses,
   preselectedCourse,
+  preselectedNotes,
   submitLabel = 'Gửi thông tin tư vấn',
   onSuccess,
 }: {
   courses: PublicCourse[];
   preselectedCourse?: string;
+  preselectedNotes?: string;
   submitLabel?: string;
   onSuccess?: () => void;
 }) {
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [courseInterest, setCourseInterest] = useState(preselectedCourse || courses[0]?.title || 'IELTS');
-  const [notes, setNotes] = useState('');
+  const [notes, setNotes] = useState(preselectedNotes || '');
   const [pending, setPending] = useState(false);
   const [error, setError] = useState('');
   const [done, setDone] = useState(false);
@@ -142,11 +144,13 @@ export function ConsultPopup({
   open,
   onOpenChange,
   preselectedCourse,
+  preselectedNotes,
 }: {
   courses: PublicCourse[];
   open: boolean;
   onOpenChange: (next: boolean) => void;
   preselectedCourse?: string;
+  preselectedNotes?: string;
 }) {
   return (
     <>
@@ -166,7 +170,13 @@ export function ConsultPopup({
                 <X size={16} aria-hidden="true" />
               </button>
             </div>
-            <ConsultFormFields key={preselectedCourse || 'default'} courses={courses} preselectedCourse={preselectedCourse} submitLabel="Bắt đầu tư vấn" />
+            <ConsultFormFields
+              key={`${preselectedCourse || 'default'}-${preselectedNotes || ''}`}
+              courses={courses}
+              preselectedCourse={preselectedCourse}
+              preselectedNotes={preselectedNotes}
+              submitLabel="Bắt đầu tư vấn"
+            />
           </div>
         </div>
       )}
