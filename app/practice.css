@@ -231,7 +231,7 @@
   user-select: none;
 }
 .practice-resizer:hover, .practice-resizer:focus-visible { opacity: 1; color: var(--practice-blue); }
-.practice-dock-button, .practice-drawer-backdrop, .practice-drawer-close, .practice-mobile-splitter, .practice-layout-switch, .practice-drawer-float-actions { display: none; }
+.practice-dock-button, .practice-drawer-backdrop, .practice-drawer-close, .practice-mobile-splitter, .practice-layout-switch { display: none; }
 .practice-pane { background: var(--practice-surface); }
 .practice-pane-bar {
   display: flex;
@@ -1171,29 +1171,15 @@
     margin: 0;
     border-radius: 16px 0 0 16px;
     border-right: 0;
-    display: flex;
-    flex-direction: column;
-    overflow: hidden;
-    touch-action: pan-y;
+    overflow: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
     transform: translate3d(100%, 0, 0);
     opacity: 0;
     visibility: hidden;
     pointer-events: none;
     will-change: transform;
-    transition: transform 220ms cubic-bezier(.22, 1, .36, 1), opacity 150ms ease, visibility 0s linear 220ms;
-  }
-  .practice-reading-grid .practice-side-window::before {
-    content: "";
-    position: absolute;
-    left: 6px;
-    top: 50%;
-    transform: translateY(-50%);
-    width: 4px;
-    height: 40px;
-    border-radius: 99px;
-    background: rgba(24, 42, 67, .18);
-    pointer-events: none;
-    z-index: 7;
+    transition: none;
   }
   .practice-reading-grid[data-dock="left"] .practice-side-window {
     right: auto;
@@ -1203,79 +1189,100 @@
     border-left: 0;
     transform: translate3d(-100%, 0, 0);
   }
-  .practice-reading-grid[data-dock="left"] .practice-side-window::before {
-    left: auto;
-    right: 6px;
-  }
   .practice-reading-grid .practice-side-window[data-open="true"] {
     transform: translate3d(0, 0, 0);
     opacity: 1;
     visibility: visible;
     pointer-events: auto;
+    touch-action: pan-y;
     transition: transform 220ms cubic-bezier(.22, 1, .36, 1), opacity 150ms ease;
   }
   .practice-reading-grid .practice-side-window[data-swiping="true"] {
+    transition: none;
+    user-select: none;
+  }
+
+  .practice-reading-grid[data-dock="bottom"][data-mobile-open="true"] .practice-reading,
+  .practice-reading-grid[data-dock="top"][data-mobile-open="true"] .practice-questions {
+    flex: 0 0 calc(var(--mobile-split-ratio, .48) * 100svh);
+    min-height: 0;
+  }
+  .practice-reading-grid[data-dock="bottom"][data-mobile-open="true"] .practice-questions,
+  .practice-reading-grid[data-dock="top"][data-mobile-open="true"] .practice-reading {
+    flex: 1 1 0%;
+    min-height: 0;
+  }
+  .practice-reading-grid[data-dock="top"][data-mobile-open="true"] .practice-questions { order: 1; }
+  .practice-reading-grid[data-dock="top"][data-mobile-open="true"] .practice-mobile-splitter { order: 2; }
+  .practice-reading-grid[data-dock="top"][data-mobile-open="true"] .practice-reading { order: 3; }
+
+  .practice-reading-grid:is([data-dock="bottom"], [data-dock="top"])[data-mobile-open="true"] .practice-side-window {
+    position: relative;
+    inset: auto;
+    width: 100%;
+    height: auto;
+    border-radius: 0;
+    border: 0;
+    transform: none;
     opacity: 1;
     visibility: visible;
-    pointer-events: auto;
     transition: none;
-  }
-  .practice-reading-grid .practice-side-window:not([data-review="true"]) .practice-pane-bar {
-    display: none;
-  }
-  .practice-reading-grid .practice-side-window[data-review="true"] .practice-pane-bar {
-    position: sticky;
-    top: 0;
+    pointer-events: auto;
     z-index: 2;
-    padding-right: 84px;
-  }
-  .practice-reading-grid .practice-side-window[data-review="true"] .practice-pane-bar :is(h2, .practice-word-count) {
-    display: none;
-  }
-  .practice-reading-grid .practice-side-window .practice-question-list {
-    flex: 1 1 auto;
-    min-height: 0;
     overflow-y: auto;
-    overscroll-behavior: contain;
     -webkit-overflow-scrolling: touch;
-    padding: 14px 14px 20px;
+    overscroll-behavior-y: contain;
   }
-  .practice-drawer-float-actions {
-    position: absolute;
-    top: 8px;
-    right: 8px;
-    z-index: 8;
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    padding: 3px;
-    border-radius: 999px;
-    background: rgba(255, 254, 249, .88);
-    backdrop-filter: blur(8px);
-    border: 1px solid var(--practice-line);
-    box-shadow: 0 4px 14px rgba(24, 42, 67, .12);
-  }
-  .practice-drawer-float-btn {
-    width: 30px;
-    height: 30px;
-    border-radius: 999px;
-    border: 0;
-    background: transparent;
-    color: var(--practice-ink);
+  .practice-mobile-splitter {
     display: grid;
     place-items: center;
-    cursor: pointer;
-    padding: 0;
-  }
-  .practice-drawer-float-btn:hover {
+    flex: none;
+    height: 18px;
     background: var(--practice-surface);
+    border-block: 1px solid var(--practice-line);
     color: var(--practice-blue);
+    cursor: row-resize;
+    touch-action: none;
+    user-select: none;
   }
-  .practice-drawer-float-btn:focus-visible {
-    outline: 2px solid var(--practice-blue);
-    outline-offset: 1px;
+  .practice-reading-grid .practice-side-window .practice-pane-bar :is(h2, .practice-word-count) {
+    display: none;
   }
-  .practice-reading-grid .practice-question { scroll-margin-block-start: 16px; }
+  .practice-reading-grid .practice-side-window .practice-pane-bar:not([data-review="true"]) {
+    position: sticky;
+    top: 8px;
+    z-index: 6;
+    height: 0;
+    min-height: 0;
+    padding: 0 8px;
+    border: 0;
+    background: transparent;
+    overflow: visible;
+    justify-content: flex-end;
+    gap: 6px;
+    pointer-events: none;
+  }
+  .practice-reading-grid .practice-side-window .practice-pane-bar:not([data-review="true"]) :is(.practice-layout-switch, .practice-drawer-close) {
+    width: 30px;
+    height: 30px;
+    min-width: 30px;
+    min-height: 30px;
+    padding: 0;
+    border-radius: 999px;
+    background: rgba(255, 254, 249, .92);
+    backdrop-filter: blur(8px);
+    box-shadow: 0 4px 12px rgba(24, 42, 67, .14);
+    pointer-events: auto;
+  }
+  .practice-reading-grid .practice-side-window .practice-pane-bar[data-review="true"] {
+    position: sticky;
+    top: 0;
+    z-index: 6;
+    padding: 8px 10px;
+    gap: 6px;
+  }
+  .practice-layout-switch, .practice-drawer-close { display: inline-flex; min-width: 32px; padding-inline: 6px; }
+  .practice-reading-grid .practice-question { scroll-margin-block-start: 68px; }
 }
 
 @media (max-width: 640px) {

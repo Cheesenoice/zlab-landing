@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { ArrowLeft, ArrowRight, BookOpen, ChevronLeft, ChevronRight, ClipboardList, Clock3, Crosshair, Flag, Headphones, MoveHorizontal, PanelLeft, PanelRight, PencilLine, RotateCcw, Search, Send, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, BookOpen, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, ClipboardList, Clock3, Crosshair, Flag, GripHorizontal, Headphones, MoveHorizontal, PanelRight, PencilLine, RotateCcw, Rows2, Search, Send, X } from 'lucide-react';
 import { Fragment, useCallback, useEffect, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from 'react';
 import { Modal } from '@/components/portal/Modal';
 import { countWords, isBlankQuestion, readWritingRubric, writingCriteria } from '@/lib/practice/grading';
@@ -223,15 +223,24 @@ function NoteTemplate({ template, sections, blank }: {
   return <div className="practice-note-template">{blocks}</div>;
 }
 
-type DockEdge = 'right' | 'left';
+type DockEdge = 'right' | 'left' | 'bottom' | 'top';
 const DOCK_STORAGE_KEY = 'zlab_mobile_dock_v1';
 
-function nearestDockEdge(cx: number): DockEdge {
-  return cx < window.innerWidth / 2 ? 'left' : 'right';
+function nearestDockEdge(cx: number, cy: number): DockEdge {
+  const topSafe = 58;
+  const distances: [DockEdge, number][] = [
+    ['right', window.innerWidth - cx],
+    ['left', cx],
+    ['bottom', window.innerHeight - cy],
+    ['top', Math.max(0, cy - topSafe)],
+  ];
+  distances.sort((a, b) => a[1] - b[1]);
+  return distances[0][0];
 }
 
-function clampDockOffset(cy: number) {
-  return Math.round(Math.min(82, Math.max(20, (cy / window.innerHeight) * 100)));
+function clampDockOffset(edge: DockEdge, cx: number, cy: number) {
+  if (edge === 'left' || edge === 'right') return Math.round(Math.min(82, Math.max(20, (cy / window.innerHeight) * 100)));
+  return Math.round(Math.min(82, Math.max(18, (cx / window.innerWidth) * 100)));
 }
 export function PracticeRunner({ quiz, questions, initialResult, draftOwner, latestReviewUrl, retryUrl, backHref, backLabel }: Props) {
   const reading = quiz.skill_type === 'READING';
@@ -248,10 +257,12 @@ export function PracticeRunner({ quiz, questions, initialResult, draftOwner, lat
   const [confirm, setConfirm] = useState(false);
   const [error, setError] = useState('');
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [drawerSwipeX, setDrawerSwipeX] = useState(0);
+  const [isSwipingDrawer, setIsSwipingDrawer] = useState(false);
   const [dock, setDock] = useState<DockEdge>('right');
   const [dockOffset, setDockOffset] = useState(50);
+  const [mobileSplit, setMobileSplit] = useState(48);
   const [dragPos, setDragPos] = useState<{ x: number; y: number; previewDock: DockEdge } | null>(null);
-  const [drawerDragPx, setDrawerDragPx] = useState<number | null>(null);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [reviewTab, setReviewTab] = useState<'explanation' | 'vocabulary'>('explanation');
   const [activeEvidence, setActiveEvidence] = useState<ReadingEvidence | null>(null);
@@ -261,27 +272,18 @@ export function PracticeRunner({ quiz, questions, initialResult, draftOwner, lat
   const [split, setSplit] = useState(52);
   const edgeHandle = useRef<HTMLButtonElement>(null);
   const drawerClose = useRef<HTMLButtonElement>(null);
+  const drawerRef = useRef<HTMLElement>(null);
   const sheetButton = useRef<HTMLButtonElement>(null);
   const workspace = useRef<HTMLDivElement>(null);
-  const sideWindowRef = useRef<HTMLElement>(null);
-  const dockDrag = useRef<{
-    pointer: number;
+  const dockDrag = useRef<{ pointer: number; startX: number; startY: number; dragging: boolean } | null>(null);
+  const drawerGesture = useRef<{
+    pointerId: number;
     startX: number;
     startY: number;
     lastX: number;
     lastTime: number;
     vx: number;
-    mode: 'undecided' | 'reposition' | 'open';
-    width: number;
-  } | null>(null);
-  const drawerSwipe = useRef<{
-    pointer: number;
-    startX: number;
-    startY: number;
-    lastX: number;
-    lastTime: number;
-    vx: number;
-    lockedAxis: 'none' | 'x' | 'y';
+    mode: 'pending' | 'horizontal' | 'vertical';
     width: number;
   } | null>(null);
   const suppressDockClick = useRef(false);
@@ -361,9 +363,9 @@ export function PracticeRunner({ quiz, questions, initialResult, draftOwner, lat
 
   useEffect(() => {
     try {
-      const saved = JSON.parse(localStorage.getItem(DOCK_STORAGE_KEY) ?? 'null') as { dock?: string; offset?: number } | null;
-      if (saved?.dock === 'left' || saved?.dock === 'right') setDock(saved.dock);
-      if (typeof saved?.offset === 'number' && Number.isFinite(saved.offset)) setDockOffset(Math.min(82, Math.max(20, saved.offset)));
+      const saved = JSON.parse(localStorage.getItem(DOCK_STORAGE_KEY) ?? 'null') as { dock?: DockEdge; offset?: number } | null;
+      if (saved?.dock && ['right', 'left', 'bottom', 'top'].includes(saved.dock)) setDock(saved.dock);
+      if (typeof saved?.offset === 'number' && Number.isFinite(saved.offset)) setDockOffset(Math.min(82, Math.max(18, saved.offset)));
       const savedSize = Number(localStorage.getItem('zlab_font_size_v1'));
       if (Number.isInteger(savedSize) && savedSize >= 8 && savedSize <= 22) setFontSize(savedSize);
     } catch { /* Storage unavailable. */ }
@@ -415,171 +417,136 @@ export function PracticeRunner({ quiz, questions, initialResult, draftOwner, lat
 
   function closeDrawer(restoreFocus = false) {
     setDrawerOpen(false);
+    setDrawerSwipeX(0);
+    setIsSwipingDrawer(false);
+    drawerGesture.current = null;
     if (restoreFocus) requestAnimationFrame(() => edgeHandle.current?.focus({ preventScroll: true }));
   }
 
-  function beginDockDrag(event: PointerEvent<HTMLButtonElement>) {
-    if (!event.isPrimary || (event.pointerType === 'mouse' && event.button !== 0)) return;
-    const width = sideWindowRef.current?.getBoundingClientRect().width || Math.min(window.innerWidth * 0.88, 420);
-    dockDrag.current = {
-      pointer: event.pointerId,
+  function beginDrawerSwipe(event: PointerEvent<HTMLElement>) {
+    if (!reading || !drawerOpen || isVerticalSplit || !event.isPrimary) return;
+    if (event.pointerType === 'mouse' && event.button !== 0) return;
+    const target = event.target as HTMLElement | null;
+    if (target?.closest('input, textarea, select, button, a, label')) return;
+    const width = drawerRef.current?.getBoundingClientRect().width || 340;
+    drawerGesture.current = {
+      pointerId: event.pointerId,
       startX: event.clientX,
       startY: event.clientY,
       lastX: event.clientX,
       lastTime: performance.now(),
       vx: 0,
-      mode: 'undecided',
+      mode: 'pending',
       width,
     };
+  }
+
+  function moveDrawerSwipe(event: PointerEvent<HTMLElement>) {
+    const g = drawerGesture.current;
+    if (!g || g.pointerId !== event.pointerId || g.mode === 'vertical') return;
+    const dx = event.clientX - g.startX;
+    const dy = event.clientY - g.startY;
+    if (g.mode === 'pending') {
+      if (Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)) {
+        g.mode = 'vertical';
+        return;
+      }
+      if (Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy) * 1.15) {
+        g.mode = 'horizontal';
+        setIsSwipingDrawer(true);
+        try { event.currentTarget.setPointerCapture(event.pointerId); } catch { /* Ignore capture error. */ }
+      } else {
+        return;
+      }
+    }
+    const nowTime = performance.now();
+    const dt = Math.max(1, nowTime - g.lastTime);
+    g.vx = (event.clientX - g.lastX) / dt;
+    g.lastX = event.clientX;
+    g.lastTime = nowTime;
+
+    const isClosingDir = dock === 'right' ? dx > 0 : dx < 0;
+    const offset = isClosingDir ? dx : Math.max(-28, Math.min(28, dx * 0.16));
+    setDrawerSwipeX(offset);
+  }
+
+  function endDrawerSwipe(event: PointerEvent<HTMLElement>) {
+    const g = drawerGesture.current;
+    if (!g || g.pointerId !== event.pointerId) return;
+    drawerGesture.current = null;
+    try {
+      if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+        event.currentTarget.releasePointerCapture(event.pointerId);
+      }
+    } catch { /* Ignore release error. */ }
+
+    if (g.mode === 'horizontal') {
+      const dx = event.clientX - g.startX;
+      const isClosingDir = dock === 'right' ? dx > 0 : dx < 0;
+      const dist = Math.abs(dx);
+      const velocityClosing = dock === 'right' ? g.vx > 0.45 : g.vx < -0.45;
+      if (isClosingDir && (dist > g.width * 0.32 || (velocityClosing && dist > 36))) {
+        closeDrawer();
+        return;
+      }
+    }
+    setDrawerSwipeX(0);
+    setIsSwipingDrawer(false);
+  }
+
+  function beginDockDrag(event: PointerEvent<HTMLButtonElement>) {
+    if (!event.isPrimary || (event.pointerType === 'mouse' && event.button !== 0)) return;
+    dockDrag.current = { pointer: event.pointerId, startX: event.clientX, startY: event.clientY, dragging: false };
   }
 
   function moveDockDrag(event: PointerEvent<HTMLButtonElement>) {
     const current = dockDrag.current;
     if (!current || current.pointer !== event.pointerId) return;
-    const dx = event.clientX - current.startX;
-    const dy = event.clientY - current.startY;
-    const now = performance.now();
-    const dt = Math.max(1, now - current.lastTime);
-    current.vx = (event.clientX - current.lastX) / dt;
-    current.lastX = event.clientX;
-    current.lastTime = now;
-
-    if (current.mode === 'undecided') {
-      if (Math.hypot(dx, dy) < 8) return;
-      const inward = dock === 'right' ? dx < -8 : dx > 8;
-      if (inward && Math.abs(dx) > Math.abs(dy) * 1.15) {
-        current.mode = 'open';
-      } else {
-        current.mode = 'reposition';
-      }
+    if (!current.dragging) {
+      if (Math.hypot(event.clientX - current.startX, event.clientY - current.startY) < 8) return;
+      current.dragging = true;
       try { event.currentTarget.setPointerCapture(event.pointerId); } catch { /* Ignore capture error. */ }
     }
-
     event.preventDefault();
-    if (current.mode === 'open') {
-      const offsetPx = dock === 'right'
-        ? Math.min(current.width, Math.max(0, current.width + dx))
-        : Math.max(-current.width, Math.min(0, -current.width + dx));
-      setDrawerDragPx(offsetPx);
-      return;
-    }
-
-    const x = Math.min(window.innerWidth - 40, Math.max(40, event.clientX));
+    const x = Math.min(window.innerWidth - 64, Math.max(64, event.clientX));
     const y = Math.min(window.innerHeight - 28, Math.max(82, event.clientY));
-    setDragPos({ x, y, previewDock: nearestDockEdge(event.clientX) });
+    setDragPos({ x, y, previewDock: nearestDockEdge(event.clientX, event.clientY) });
   }
 
   function endDockDrag(event: PointerEvent<HTMLButtonElement>) {
     const current = dockDrag.current;
     if (!current || current.pointer !== event.pointerId) return;
     dockDrag.current = null;
-    if (current.mode === 'undecided') return;
+    if (!current.dragging) return;
     try {
       if (event.currentTarget.hasPointerCapture(event.pointerId)) {
         event.currentTarget.releasePointerCapture(event.pointerId);
       }
     } catch { /* Ignore release error. */ }
-
-    suppressDockClick.current = true;
-    window.setTimeout(() => { suppressDockClick.current = false; }, 140);
-
-    if (current.mode === 'open') {
-      const dx = event.clientX - current.startX;
-      const pulledFraction = Math.abs(dx) / Math.max(1, current.width);
-      const fastInward = dock === 'right' ? current.vx < -0.35 : current.vx > 0.35;
-      setDrawerDragPx(null);
-      if (pulledFraction > 0.22 || fastInward) {
-        setDrawerOpen(true);
-      }
-      return;
-    }
-
-    const nextDock = nearestDockEdge(event.clientX);
-    const nextOffset = clampDockOffset(event.clientY);
+    const nextDock = nearestDockEdge(event.clientX, event.clientY);
+    const nextOffset = clampDockOffset(nextDock, event.clientX, event.clientY);
     setDock(nextDock);
     setDockOffset(nextOffset);
     setDragPos(null);
+    suppressDockClick.current = true;
+    window.setTimeout(() => { suppressDockClick.current = false; }, 120);
     try { localStorage.setItem(DOCK_STORAGE_KEY, JSON.stringify({ dock: nextDock, offset: nextOffset })); } catch { /* Ignore storage error. */ }
-  }
-
-  function beginDrawerSwipe(event: PointerEvent<HTMLElement>) {
-    if (!reading || !drawerOpen || !event.isPrimary) return;
-    if (event.pointerType === 'mouse' && event.button !== 0) return;
-    if (typeof window !== 'undefined' && !window.matchMedia('(max-width: 900px)').matches) return;
-    const target = event.target as HTMLElement | null;
-    if (target?.closest('input, textarea, select, button, a, label')) return;
-    const width = sideWindowRef.current?.getBoundingClientRect().width || Math.min(window.innerWidth * 0.88, 420);
-    drawerSwipe.current = {
-      pointer: event.pointerId,
-      startX: event.clientX,
-      startY: event.clientY,
-      lastX: event.clientX,
-      lastTime: performance.now(),
-      vx: 0,
-      lockedAxis: 'none',
-      width,
-    };
-  }
-
-  function moveDrawerSwipe(event: PointerEvent<HTMLElement>) {
-    const current = drawerSwipe.current;
-    if (!current || current.pointer !== event.pointerId) return;
-    const dx = event.clientX - current.startX;
-    const dy = event.clientY - current.startY;
-    const now = performance.now();
-    const dt = Math.max(1, now - current.lastTime);
-    current.vx = (event.clientX - current.lastX) / dt;
-    current.lastX = event.clientX;
-    current.lastTime = now;
-
-    if (current.lockedAxis === 'none') {
-      if (Math.hypot(dx, dy) < 10) return;
-      if (Math.abs(dx) > Math.abs(dy) * 1.15) {
-        current.lockedAxis = 'x';
-        try { event.currentTarget.setPointerCapture(event.pointerId); } catch { /* Ignore capture error. */ }
-      } else {
-        current.lockedAxis = 'y';
-        return;
-      }
-    }
-    if (current.lockedAxis !== 'x') return;
-
-    const offsetPx = dock === 'right' ? Math.max(0, dx) : Math.min(0, dx);
-    setDrawerDragPx(offsetPx);
-  }
-
-  function endDrawerSwipe(event: PointerEvent<HTMLElement>) {
-    const current = drawerSwipe.current;
-    if (!current || current.pointer !== event.pointerId) return;
-    drawerSwipe.current = null;
-    try {
-      if (event.currentTarget.hasPointerCapture(event.pointerId)) {
-        event.currentTarget.releasePointerCapture(event.pointerId);
-      }
-    } catch { /* Ignore release error. */ }
-    if (current.lockedAxis !== 'x') return;
-
-    const dx = event.clientX - current.startX;
-    const offsetPx = dock === 'right' ? Math.max(0, dx) : Math.min(0, dx);
-    const shouldClose =
-      Math.abs(offsetPx) > current.width * 0.32 ||
-      (dock === 'right' && current.vx > 0.42 && offsetPx > 14) ||
-      (dock === 'left' && current.vx < -0.42 && offsetPx < -14);
-
-    setDrawerDragPx(null);
-    if (shouldClose) {
-      closeDrawer(false);
-    }
   }
 
   function switchMobileDock(nextDock: DockEdge) {
     setDock(nextDock);
-    try { localStorage.setItem(DOCK_STORAGE_KEY, JSON.stringify({ dock: nextDock, offset: dockOffset })); } catch { /* Ignore storage error. */ }
+    setDockOffset(50);
+    try { localStorage.setItem(DOCK_STORAGE_KEY, JSON.stringify({ dock: nextDock, offset: 50 })); } catch { /* Ignore storage error. */ }
   }
 
   function resizeAt(x: number) {
     const bounds = workspace.current?.getBoundingClientRect();
     if (bounds?.width) setSplit(Math.min(65, Math.max(35, (x - bounds.left) / bounds.width * 100)));
+  }
+
+  function resizeMobileAt(y: number) {
+    const bounds = workspace.current?.getBoundingClientRect();
+    if (bounds?.height) setMobileSplit(Math.min(72, Math.max(28, (y - bounds.top) / bounds.height * 100)));
   }
 
   function goToQuestion(id: string) {
@@ -624,16 +591,17 @@ export function PracticeRunner({ quiz, questions, initialResult, draftOwner, lat
       }];
     })
     : [];
+  const isVerticalSplit = dock === 'top' || dock === 'bottom';
   const effectiveDock = dragPos?.previewDock ?? dock;
   const dockStyle: CSSProperties = dragPos
     ? { left: dragPos.x + 'px', top: dragPos.y + 'px' }
     : effectiveDock === 'right'
       ? { top: dockOffset + 'svh', right: 0 }
-      : { top: dockOffset + 'svh', left: 0 };
-  const swipeWidth = sideWindowRef.current?.getBoundingClientRect().width || 360;
-  const swipeBackdropOpacity = drawerDragPx !== null
-    ? Math.max(0, Math.min(1, 1 - Math.abs(drawerDragPx) / Math.max(1, swipeWidth)))
-    : undefined;
+      : effectiveDock === 'left'
+        ? { top: dockOffset + 'svh', left: 0 }
+        : effectiveDock === 'bottom'
+          ? { left: dockOffset + '%', bottom: 0 }
+          : { left: dockOffset + '%', top: 'calc(var(--practice-header-height, 56px) + env(safe-area-inset-top, 0px))' };
   const active = startedAt !== null || Boolean(result);
   const time = [Math.floor(seconds / 60), seconds % 60].map((part) => String(part).padStart(2, '0')).join(':');
   return <section className="practice-runner" data-active={active} data-reading={reading} data-listening={listening && active} aria-label="Làm bài">
@@ -700,6 +668,8 @@ export function PracticeRunner({ quiz, questions, initialResult, draftOwner, lat
           data-mobile-open={reading ? (drawerOpen ? 'true' : 'false') : undefined}
           style={reading ? {
             '--practice-split': split + '%',
+            '--mobile-split': mobileSplit + '%',
+            '--mobile-split-ratio': String(mobileSplit / 100),
             '--practice-reading-size': fontSize + 'px',
             '--practice-question-size': Math.max(8, fontSize - 1) + 'px',
           } as CSSProperties : undefined}>
@@ -718,10 +688,18 @@ export function PracticeRunner({ quiz, questions, initialResult, draftOwner, lat
                 event.preventDefault();
                 setSplit(Math.min(65, Math.max(35, values[event.key])));
               }}><MoveHorizontal size={16} aria-hidden="true" /></div>
+            {isVerticalSplit && drawerOpen && (
+              <div className="practice-mobile-splitter" role="separator" aria-label="Kéo đổi chiều cao bài đọc và câu hỏi"
+                aria-orientation="horizontal" aria-valuemin={28} aria-valuemax={72} aria-valuenow={Math.round(mobileSplit)} tabIndex={0}
+                onPointerDown={(event) => { if (event.button === 0) event.currentTarget.setPointerCapture(event.pointerId); }}
+                onPointerMove={(event) => { if (event.currentTarget.hasPointerCapture(event.pointerId)) resizeMobileAt(event.clientY); }}>
+                <GripHorizontal size={18} aria-hidden="true" />
+              </div>
+            )}
             <button type="button" className="practice-dock-button" ref={edgeHandle} aria-controls="practice-questions"
               aria-expanded={drawerOpen} aria-hidden={drawerOpen && !dragPos}
               data-dock={effectiveDock} data-dragging={dragPos ? 'true' : undefined}
-              data-hidden={(drawerOpen || drawerDragPx !== null) && !dragPos ? 'true' : undefined}
+              data-hidden={drawerOpen && !dragPos ? 'true' : undefined}
               style={dockStyle}
               tabIndex={drawerOpen ? -1 : 0}
               onPointerDown={beginDockDrag}
@@ -731,24 +709,28 @@ export function PracticeRunner({ quiz, questions, initialResult, draftOwner, lat
               onContextMenu={(event) => event.preventDefault()}
               onClick={() => { if (!suppressDockClick.current) openDrawer(); }}>
               {effectiveDock === 'right' && <ChevronLeft size={17} aria-hidden="true" />}
+              {effectiveDock === 'bottom' && <ChevronUp size={17} aria-hidden="true" />}
+              {effectiveDock === 'top' && <ChevronDown size={17} aria-hidden="true" />}
               <span>{result ? 'Giải thích' : 'Câu hỏi'}</span>
               {!result && <strong>{answered}/{questions.length}</strong>}
               {effectiveDock === 'left' && <ChevronRight size={17} aria-hidden="true" />}
             </button>
-            {(drawerOpen || drawerDragPx !== null) && (
+            {drawerOpen && !isVerticalSplit && (
               <div
                 className="practice-drawer-backdrop"
-                style={swipeBackdropOpacity !== undefined ? { opacity: swipeBackdropOpacity } : undefined}
+                style={isSwipingDrawer
+                  ? { opacity: Math.max(0.1, 1 - Math.min(1, Math.abs(drawerSwipeX) / 280)) }
+                  : undefined}
                 onClick={() => closeDrawer()}
               />
             )}
           </>}
-          <section ref={sideWindowRef} id="practice-questions" className={'practice-pane practice-questions' + (reading ? ' practice-side-window' : '')}
-            data-open={drawerOpen}
-            data-swiping={drawerDragPx !== null ? 'true' : undefined}
-            data-review={Boolean(result)}
-            data-dock={reading ? dock : undefined}
-            style={reading && drawerDragPx !== null ? { transform: `translate3d(${drawerDragPx}px, 0, 0)` } : undefined}
+          <section id="practice-questions" ref={drawerRef} className={'practice-pane practice-questions' + (reading ? ' practice-side-window' : '')}
+            data-open={drawerOpen} data-dock={reading ? dock : undefined}
+            data-swiping={isSwipingDrawer ? 'true' : undefined}
+            style={reading && drawerOpen && !isVerticalSplit && (isSwipingDrawer || drawerSwipeX !== 0)
+              ? { transform: `translate3d(${drawerSwipeX}px, 0, 0)` }
+              : undefined}
             aria-label={result ? 'Lời giải từng câu' : 'Câu hỏi'} tabIndex={0}
             onPointerDown={beginDrawerSwipe}
             onPointerMove={moveDrawerSwipe}
@@ -757,30 +739,16 @@ export function PracticeRunner({ quiz, questions, initialResult, draftOwner, lat
             onKeyDown={(event) => {
               if (drawerOpen && event.key === 'Escape') { event.stopPropagation(); closeDrawer(); }
             }}>
-            {reading && (
-              <div className="practice-drawer-float-actions">
-                <button
-                  type="button"
-                  className="practice-drawer-float-btn"
-                  aria-label={dock === 'right' ? 'Chuyển sang cạnh trái' : 'Chuyển sang cạnh phải'}
-                  title={dock === 'right' ? 'Chuyển sang trái' : 'Chuyển sang phải'}
-                  onClick={() => switchMobileDock(dock === 'right' ? 'left' : 'right')}
-                >
-                  {dock === 'right' ? <PanelLeft size={15} aria-hidden="true" /> : <PanelRight size={15} aria-hidden="true" />}
-                </button>
-                <button
-                  type="button"
-                  ref={drawerClose}
-                  className="practice-drawer-float-btn"
-                  aria-label="Đóng cửa sổ câu hỏi"
-                  onClick={() => closeDrawer()}
-                >
-                  <X size={15} aria-hidden="true" />
-                </button>
-              </div>
-            )}
-            <div className="practice-pane-bar"><h2>{result ? 'Xem lại bài' : 'Câu hỏi'}</h2>
+            <div className="practice-pane-bar" data-review={result ? 'true' : undefined}><h2>{result ? 'Xem lại bài' : 'Câu hỏi'}</h2>
               {!result && <span className="practice-word-count">{answered}/{questions.length} đã trả lời</span>}
+              {reading && <button type="button" className="practice-button practice-layout-switch"
+                aria-label={isVerticalSplit ? 'Chuyển sang cửa sổ kéo bên cạnh' : 'Chuyển sang chia trên dưới'}
+                title={isVerticalSplit ? 'Cửa sổ bên cạnh' : 'Chia trên dưới (YouPass)'}
+                onClick={() => switchMobileDock(isVerticalSplit ? 'right' : 'bottom')}>
+                {isVerticalSplit ? <PanelRight size={16} aria-hidden="true" /> : <Rows2 size={16} aria-hidden="true" />}
+              </button>}
+              {reading && <button type="button" ref={drawerClose} className="practice-button practice-drawer-close"
+                aria-label="Đóng cửa sổ câu hỏi" onClick={() => closeDrawer()}><X size={18} aria-hidden="true" /></button>}
               {reading && result && <div className="practice-review-tabs" role="group" aria-label="Nội dung xem lại">
                 <button type="button" className="practice-button" aria-pressed={reviewTab === 'explanation'}
                   onClick={() => setReviewTab('explanation')}>Giải thích</button>
