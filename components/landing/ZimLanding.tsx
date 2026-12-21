@@ -81,9 +81,8 @@ export default function ZimLanding({
     <>
       <header className="ll-header">
         <div className="ll-wrap ll-header-inner">
-          <Link href="/landing-lab/zim" className="ll-brand">
-            <img src="/assets/logo-mark.png" alt="" />
-            <span>ZLAB</span>
+          <Link href="/landing-lab/zim" className="ll-brand" aria-label="ZLAB">
+            <img src="/assets/logo-zlab.png" alt="ZLAB" />
           </Link>
           <nav className="ll-nav" aria-label="Điều hướng chính">
             <a href="#programs">Khóa học</a>

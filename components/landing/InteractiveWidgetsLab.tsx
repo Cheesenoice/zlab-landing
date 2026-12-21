@@ -208,9 +208,9 @@ export default function InteractiveWidgetsLab({
     <>
       <header className="ll-header">
         <div className="ll-wrap ll-header-inner">
-          <Link href="/landing-lab/widgets" className="ll-brand">
-            <img src="/assets/logo-mark.png" alt="" />
-            <span>ZLAB Widgets</span>
+          <Link href="/landing-lab/widgets" className="ll-brand" aria-label="ZLAB Widgets">
+            <img src="/assets/logo-zlab.png" alt="ZLAB" />
+            <span>Widgets</span>
           </Link>
           <nav className="ll-nav" aria-label="Điều hướng">
             <Link href="/landing-lab/zim">Xem Mẫu ZIM</Link>

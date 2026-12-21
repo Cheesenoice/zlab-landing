@@ -75,9 +75,8 @@ export default function BentoLanding({
     <>
       <header className="ll-header">
         <div className="ll-wrap ll-header-inner">
-          <Link href="/landing-lab/bento" className="ll-brand">
-            <img src="/assets/logo-mark.png" alt="" />
-            <span>ZLAB</span>
+          <Link href="/landing-lab/bento" className="ll-brand" aria-label="ZLAB">
+            <img src="/assets/logo-zlab.png" alt="ZLAB" />
           </Link>
           <nav className="ll-nav" aria-label="Điều hướng chính">
             <a href="#bento">Tổng quan</a>

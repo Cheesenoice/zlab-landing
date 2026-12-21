@@ -61,6 +61,13 @@
   font-size: 1.05rem;
 }
 
+.aeon-wordmark img {
+  height: 46px;
+  width: auto;
+  object-fit: contain;
+  display: block;
+}
+
 .aeon-wordmark-box {
   display: inline-grid;
   place-items: center;
@@ -939,6 +946,14 @@
 .aeon-footer-links a {
   color: var(--aeon-white);
   text-decoration: none;
+}
+
+.aeon-footer-logo {
+  height: 64px;
+  width: auto;
+  margin: 18px auto 0;
+  display: block;
+  object-fit: contain;
 }
 
 .aeon-footer-mega {

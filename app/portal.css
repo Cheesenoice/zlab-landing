@@ -72,8 +72,7 @@
   padding: 16px 12px; border-right: 1px solid var(--border); background: var(--background);
 }
 .portal-brand { display: inline-flex; gap: 8px; align-items: center; width: fit-content; color: var(--primary); font-size: 1.45rem; font-weight: 800; line-height: 1; }
-.portal-brand img { width: 40px; height: 40px; object-fit: contain; }
-.portal-logo-wordmark { height: 42px; width: auto; object-fit: contain; display: block; }
+.portal-brand img { height: 44px; width: auto; max-width: 140px; object-fit: contain; border-radius: 0; }
 .portal-sidebar .portal-brand { margin-inline-start: 4px; }
 .portal-side-nav { display: grid; gap: 5px; }
 .portal-side-nav a {

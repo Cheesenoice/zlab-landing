@@ -142,9 +142,9 @@ export default function LandingLabIndexPage() {
     <>
       <header className="ll-header">
         <div className="ll-wrap ll-header-inner">
-          <Link href="/landing-lab" className="ll-brand">
-            <img src="/assets/logo-mark.png" alt="" />
-            <span>ZLAB Landing Lab</span>
+          <Link href="/landing-lab" className="ll-brand" aria-label="ZLAB Landing Lab">
+            <img src="/assets/logo-zlab.png" alt="ZLAB" />
+            <span>Landing Lab</span>
           </Link>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
             <Link href="/landing-lab/widgets" className="ll-btn ll-btn-accent">8 Widget Tương tác</Link>

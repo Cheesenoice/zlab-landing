@@ -56,9 +56,9 @@ export default function DolHubLanding({
     <>
       <header className="ll-header">
         <div className="ll-wrap ll-header-inner">
-          <Link href="/landing-lab/dol-hub" className="ll-brand">
-            <img src="/assets/logo-mark.png" alt="" />
-            <span>ZLAB Tự Học</span>
+          <Link href="/landing-lab/dol-hub" className="ll-brand" aria-label="ZLAB Tự Học">
+            <img src="/assets/logo-zlab.png" alt="ZLAB" />
+            <span>Tự Học</span>
           </Link>
           <nav className="ll-nav" aria-label="Điều hướng chính">
             <a href="#bookshelf">Bộ sách ZLAB</a>

@@ -16,9 +16,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
   return (
     <main className="portal-login">
       <section className="portal-login-story" aria-label="Giới thiệu ZLAB">
-        <Link className="portal-brand" href="/" aria-label="ZLAB, trang chủ" style={{ background: '#fffef9', padding: '8px 14px', borderRadius: 12 }}>
-          <img className="portal-logo-wordmark" src="/assets/logo-wordmark.png" alt="ZLAB" style={{ width: 'auto', height: 40 }} />
-        </Link>
+        <Link className="portal-brand" href="/" aria-label="ZLAB"><img src="/assets/logo-zlab.png" alt="ZLAB" /></Link>
         <div className="portal-login-story-copy">
           <p>Anh ngữ tại Nhà Bè</p>
           <h2>Học hết mình.<br />Bật chất riêng bạn.</h2>
