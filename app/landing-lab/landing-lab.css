@@ -63,8 +63,7 @@
 .ll-brand img {
   width: 38px;
   height: 38px;
-  border-radius: 9px;
-  object-fit: cover;
+  object-fit: contain;
 }
 
 .ll-nav {

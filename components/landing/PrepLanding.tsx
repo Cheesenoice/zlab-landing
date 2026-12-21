@@ -43,7 +43,7 @@ export default function PrepLanding({
       <header className="ll-header">
         <div className="ll-wrap ll-header-inner">
           <Link href="/landing-lab/prep" className="ll-brand">
-            <img src="/assets/logo.avif" alt="" />
+            <img src="/assets/logo-mark.png" alt="" />
             <span>ZLAB</span>
           </Link>
           <nav className="ll-nav" aria-label="Điều hướng chính">

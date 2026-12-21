@@ -84,7 +84,7 @@ export default function TeenStudioLanding({
       <header className="ll-header">
         <div className="ll-wrap ll-header-inner">
           <Link href="/landing-lab/teen-studio" className="ll-brand">
-            <img src="/assets/logo.avif" alt="" />
+            <img src="/assets/logo-mark.png" alt="" />
             <span>ZLAB Teen</span>
           </Link>
           <nav className="ll-nav" aria-label="Điều hướng chính">

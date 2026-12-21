@@ -97,7 +97,7 @@ export function PortalShell({ children, user, section }: { children: ReactNode; 
     <div className="portal-shell" data-collapsed={collapsed} data-section={section}>
       <a href="#portal-main" className="skip">Đến nội dung</a>
       <aside className="portal-sidebar">
-        <Link href={home} className="portal-brand" aria-label="ZLAB"><img src="/assets/logo.avif" alt="" /><span>ZLAB</span></Link>
+        <Link href={home} className="portal-brand" aria-label="ZLAB"><img src="/assets/logo-mark.png" alt="" /><span>ZLAB</span></Link>
         {nav(collapsed)}
         <button type="button" className="portal-icon-button portal-collapse" onClick={() => setCollapsed(!collapsed)}
           aria-label={collapsed ? 'Mở rộng thanh bên' : 'Thu gọn thanh bên'} aria-expanded={!collapsed}>

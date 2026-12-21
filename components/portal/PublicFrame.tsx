@@ -24,7 +24,7 @@ export function PublicFrame({ children, current }: { children: ReactNode; curren
       <a className="skip" href="#public-main">Đến nội dung</a>
       <header className="portal-public-header">
         <div className="portal-width">
-          <Link className="portal-brand" href="/" aria-label="ZLAB, trang chủ"><img src="/assets/logo.avif" alt="" /><span>ZLAB</span></Link>
+          <Link className="portal-brand" href="/" aria-label="ZLAB, trang chủ"><img src="/assets/logo-mark.png" alt="" /><span>ZLAB</span></Link>
           <nav className="portal-public-desktop-nav" aria-label="Menu chính">{navigation}</nav>
           <PublicMenu links={links} current={current} />
         </div>
@@ -33,6 +33,7 @@ export function PublicFrame({ children, current }: { children: ReactNode; curren
       <footer className="portal-public-footer">
         <div className="portal-width">
           <div>
+            <img className="portal-logo-wordmark" src="/assets/logo-wordmark.png" alt="ZLAB" style={{ marginBottom: 8 }} />
             <strong>ZLAB Anh ngữ tại Nhà Bè</strong>
             <address className="portal-footer-contact">
               <p><MapPin size={16} aria-hidden="true" /> {address}</p>

@@ -163,7 +163,7 @@ export function ConsultPopup({
           <div className="ll-chat-dialog" role="dialog" aria-modal="true" aria-label="Tư vấn lộ trình ZLAB" onClick={(e) => e.stopPropagation()}>
             <div className="ll-chat-head">
               <div className="ll-chat-head-brand">
-                <img src="/assets/logo.avif" alt="" />
+                <img src="/assets/logo-mark.png" alt="" />
                 <span>ZLAB Academy — Tư vấn 1:1</span>
               </div>
               <button type="button" className="ll-chat-close" aria-label="Đóng hộp thoại tư vấn" onClick={() => onOpenChange(false)}>

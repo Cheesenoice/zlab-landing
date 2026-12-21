@@ -35,7 +35,7 @@ export default function LandingClient({ content, courses, classes, tests, posts 
       <header className="site-header">
         <div className="site-header-inner">
           <Link className="brand" href="/" aria-label="ZLAB, trang chủ">
-            <img src="/assets/logo.avif" alt="" /><span>ZLAB<small>Anh ngữ tại Nhà Bè</small></span>
+            <img src="/assets/logo-mark.png" alt="" /><span>ZLAB<small>Anh ngữ tại Nhà Bè</small></span>
           </Link>
           <nav className="desktop-nav" aria-label="Menu chính">
             {navigation.map(([href, label]) => <Link href={href} key={href}>{label}</Link>)}

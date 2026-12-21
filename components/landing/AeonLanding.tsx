@@ -77,8 +77,8 @@ export default function AeonLanding({
       <header className="aeon-header">
         <div className="aeon-wrap aeon-header-inner">
           <Link href="/landing-lab/aeon" className="aeon-wordmark">
-            <span className="aeon-wordmark-box">ZLAB</span>
-            <span>ACADEMY</span>
+            <img src="/assets/logo-mark.png" alt="" style={{ width: 38, height: 38, objectFit: 'contain' }} />
+            <span>ZLAB</span>
           </Link>
           <nav className="aeon-nav" aria-label="Điều hướng chính">
             <a href="#programs">Chương trình học</a>
@@ -316,6 +316,9 @@ export default function AeonLanding({
           </div>
           <div style={{ fontSize: '.88rem', color: 'rgba(255,255,255,.72)' }}>
             {content.address} · Hotline {content.phone}
+          </div>
+          <div style={{ display: 'inline-block', background: '#ffffff', padding: '10px 18px', marginTop: 18 }}>
+            <img src="/assets/logo-wordmark.png" alt="ZLAB Academy" style={{ height: 46, width: 'auto', display: 'block', objectFit: 'contain' }} />
           </div>
           <div className="aeon-footer-mega">ZLAB ACADEMY</div>
         </div>
