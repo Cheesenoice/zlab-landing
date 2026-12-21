@@ -5,7 +5,7 @@ import { ConceptSwitcher } from '@/components/landing/LandingLabShared';
 import { ZlabBookShelf } from '@/components/landing/ZlabBookShelf';
 
 export const metadata: Metadata = {
-  title: 'ZLAB Landing Lab — Chọn & Phối hợp 9 Mẫu Giao Diện',
+  title: 'ZLAB Landing Lab — Chọn & Phối hợp 10 Mẫu Giao Diện',
 };
 
 const concepts = [
@@ -126,6 +126,19 @@ const concepts = [
       'Bộ ước tính Band + Kệ sách khối màu vuông tối giản',
     ],
   },
+  {
+    key: 'puzzle',
+    href: '/landing-lab/puzzle',
+    badge: 'Mẫu 10 · ZLAB Puzzle (Mới)',
+    title: 'ZLAB Puzzle Notebook & Schedule',
+    photo: '/assets/puzzle/preview-desktop.webp',
+    summary: 'Phong cách sổ tay ghép hình dễ thương tinh tế: chân dung cắt dán, 3 mảnh ghép khóa học, Chương trình học 3 cột và trang Lịch Puzzle.',
+    highlights: [
+      'Hero xanh da trời bo tròn + 2 chân dung cắt dán + ghi chú dán băng keo',
+      'Khối Chương trình học 3 cột liên kết sang /schedule/puzzle',
+      'Menu hamburger bo tròn mềm mại trên mobile + sơ đồ chọn chỗ Puzzle',
+    ],
+  },
 ];
 
 const photoBriefs = [
@@ -159,12 +172,12 @@ export default function LandingLabIndexPage() {
         <section className="ll-wrap ll-section" style={{ paddingTop: 32 }}>
           <div className="ll-section-head">
             <div>
-              <span className="ll-pill ll-pill-yellow"><Layers size={14} aria-hidden="true" /> 9 Mẫu Mix &amp; Match + Bìa Sách ZLAB Teen</span>
+              <span className="ll-pill ll-pill-yellow"><Layers size={14} aria-hidden="true" /> 10 Mẫu Mix &amp; Match + Bìa Sách ZLAB Teen</span>
               <h1 style={{ margin: '10px 0 8px', fontSize: 'clamp(1.8rem, 3.4vw, 2.7rem)', fontWeight: 900, letterSpacing: '-.03em' }}>
-                Chọn từng phần từ 9 mẫu để ghép bản Final
+                Chọn từng phần từ 10 mẫu để ghép bản Final
               </h1>
               <p style={{ margin: 0, color: 'var(--ll-muted)', maxWidth: 760, lineHeight: 1.65 }}>
-                Tất cả 9 mẫu đều dùng dữ liệu thật từ SQLite, kết hợp bộ ảnh demo thực tế (<code style={{ fontWeight: 700 }}>/assets/demo/</code>) và bộ bìa sách &amp; thumbnail bài tập thiết kế riêng cho học sinh cấp 2–3 (<code style={{ fontWeight: 700 }}>/assets/books/</code>).
+                Tất cả 10 mẫu đều dùng dữ liệu thật từ SQLite, kết hợp bộ ảnh demo thực tế (<code style={{ fontWeight: 700 }}>/assets/demo/</code>) và bộ bìa sách &amp; thumbnail bài tập thiết kế riêng cho học sinh cấp 2–3 (<code style={{ fontWeight: 700 }}>/assets/books/</code>).
               </p>
             </div>
           </div>
