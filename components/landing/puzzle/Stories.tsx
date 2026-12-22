@@ -56,6 +56,8 @@ function Deck({ stories }: { stories: StudentStory[] }) {
   const [visible, setVisible] = useState(false);
   const [holding, setHolding] = useState(false);
   const [expanded, setExpanded] = useState(false);
+  const [wheeling, setWheeling] = useState(false);
+  const gallery = useRef<HTMLDivElement>(null);
   const stack = useRef<HTMLDivElement>(null);
   const animation = useRef<AnimationPlaybackControls | null>(null);
   const previousIndex = useRef(0);
@@ -65,7 +67,7 @@ function Deck({ stories }: { stories: StudentStory[] }) {
   const swiped = useRef(false);
   const swipeDuration = useRef(0);
   const current = stories[index];
-  const playing = total > 1 && inView && visible && !holding && !expanded;
+  const playing = total > 1 && inView && visible && !holding && !wheeling && !expanded;
 
   // Keep the old visual position through React's index change, then glide to center.
   function settle(step: number, duration = 0) {
@@ -78,7 +80,7 @@ function Deck({ stories }: { stories: StudentStory[] }) {
     }
     deck.style.setProperty('--drag', String(from));
     animation.current = animate(from, 0, {
-      duration: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0.15 : duration || 1.75,
+      duration: duration || 1.75,
       ease: duration ? [0.16, 0.8, 0.32, 1] : [0.36, 0.1, 0.25, 1],
       onUpdate: value => deck.style.setProperty('--drag', String(value)),
       onComplete: () => deck.style.removeProperty('--drag'),
@@ -118,6 +120,53 @@ function Deck({ stories }: { stories: StudentStory[] }) {
     }
     setIndex(previous => wrap(previous + step));
   }
+
+  useEffect(() => {
+    const region = gallery.current;
+    if (!region || total < 2) return;
+    let last = -Infinity;
+    let direction = 0;
+    let distance = 0;
+    let peak = 0;
+    let previous = 0;
+    let switched = false;
+    let resume = 0;
+
+    function wheel(event: WheelEvent) {
+      if (event.ctrlKey || event.metaKey || start.current || event.defaultPrevented) return;
+      const { deltaMode, deltaX, deltaY, shiftKey, timeStamp } = event;
+      const dx = shiftKey && Math.abs(deltaY) > Math.abs(deltaX) ? deltaY : deltaX;
+      if (!dx || (!shiftKey && Math.abs(dx) <= Math.abs(deltaY))) return;
+      event.preventDefault();
+      const amount = Math.abs(dx) * (deltaMode === 1 ? 16 : deltaMode === 2 ? 100 : 1);
+      const step = Math.sign(dx);
+      // A fresh push can start while the previous flick is still decelerating.
+      const renewed = previous < peak * 0.55 && amount >= Math.max(5, previous * 1.8);
+      const notch = deltaMode !== 0 || (shiftKey && amount >= 40);
+      if (notch || step !== direction || timeStamp - last > 75 || renewed) {
+        switched = false;
+        distance = peak = 0;
+      }
+      last = timeStamp;
+      direction = step;
+      previous = amount;
+      peak = Math.max(peak, amount);
+      distance += amount;
+      window.clearTimeout(resume);
+      setWheeling(true);
+      resume = window.setTimeout(() => setWheeling(false), 350);
+      if (switched || distance < 15) return;
+      switched = true;
+      swipeDuration.current = 0.32;
+      move(step);
+    }
+
+    region.addEventListener('wheel', wheel, { passive: false });
+    return () => {
+      region.removeEventListener('wheel', wheel);
+      window.clearTimeout(resume);
+    };
+  }, [total]);
 
   function onKeyDown(event: KeyboardEvent) {
     if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
@@ -197,7 +246,7 @@ function Deck({ stories }: { stories: StudentStory[] }) {
   );
 
   return (
-    <div className={s.gallery} role="region" aria-roledescription="băng chuyền" aria-labelledby="achievements" onKeyDown={onKeyDown}>
+    <div ref={gallery} className={s.gallery} role="region" aria-roledescription="băng chuyền" aria-labelledby="achievements" onKeyDown={onKeyDown}>
       <h2 id="achievements">Thành tích <em>học viên</em></h2>
       <div className={s.viewport}>
         <div className={s.stack} ref={stack}>

@@ -211,7 +211,7 @@
   .launch { right: 15px }
 }
 @media(max-width:600px) {
-  .launch { bottom: calc(13px + env(safe-area-inset-bottom)) }
+  .launch { width: 120px; bottom: calc(13px + env(safe-area-inset-bottom)) }
   .dialog { max-height: calc(100dvh - 14px) }
 }
 @media(max-width:360px) {
