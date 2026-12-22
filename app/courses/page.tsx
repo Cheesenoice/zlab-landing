@@ -7,6 +7,7 @@ import { PublicFrame } from '@/components/portal/PublicFrame';
 import { consultationCourse } from '@/lib/public/consultation';
 import { landingSettings, publicCourses } from '@/lib/public/data';
 import { formatTuition } from '@/lib/public/shared';
+import { byProgramAndLevel, programOrder } from '@/lib/public/course-order';
 import type { CourseCategory } from '@/lib/types/zlab';
 
 export const dynamic = 'force-dynamic';
@@ -26,7 +27,7 @@ const filters = {
 export default async function CoursesPage({ searchParams }: { searchParams: Promise<{ category?: string | string[] }> }) {
   const { category } = await searchParams;
   const selected = typeof category === 'string' && Object.hasOwn(filters, category) ? category as CourseCategory : undefined;
-  const courses = publicCourses(selected);
+  const courses = byProgramAndLevel(publicCourses(selected));
   const { content } = landingSettings();
 
   return (
@@ -35,8 +36,8 @@ export default async function CoursesPage({ searchParams }: { searchParams: Prom
         description="Xem mục tiêu, thời lượng và học phí từng khóa để chọn lớp phù hợp tại Nhà Bè." />
       <nav className="portal-tabs portal-filter-row" aria-label="Lọc theo nhóm khóa học">
         <Link href="/courses" aria-current={!selected ? 'page' : undefined}>Tất cả</Link>
-        {Object.entries(filters).map(([key, label]) => (
-          <Link key={key} href={`/courses?category=${key}`} aria-current={selected === key ? 'page' : undefined}>{label}</Link>
+        {programOrder.map(key => (
+          <Link key={key} href={`/courses?category=${key}`} aria-current={selected === key ? 'page' : undefined}>{filters[key]}</Link>
         ))}
       </nav>
       {courses.length ? (

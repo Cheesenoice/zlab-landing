@@ -1,0 +1,27 @@
+.rows {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  container-type: inline-size;
+  gap: 7px;
+}
+
+.rows > :is(button, a):nth-child(n) {
+  grid-column: span 2;
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  min-height: 40px;
+  padding: 8px 3px;
+  font-size: clamp(12px, 4.1cqi, 14px);
+  text-align: center;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+
+/* Remainder 2: finish with a pair. Remainder 1: split 3 + 1 into two pairs. */
+.rows:has(> :last-child:nth-child(3n + 2)) > :nth-last-child(-n + 2),
+.rows:has(> :last-child:nth-child(3n + 1)) > :nth-last-child(-n + 4) {
+  grid-column: span 3;
+}
+
+.rows > :only-child:first-child:last-child { grid-column: 1 / -1 }

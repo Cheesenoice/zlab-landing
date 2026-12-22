@@ -11,7 +11,6 @@ import {
   categories, formatTuition, localDate, remainingSeats,
   type PublicClass, type PublicCourse, type PublicSampleTest,
 } from '@/lib/public/shared';
-import { ConceptSwitcher } from './LandingLabShared';
 import './widgets-lab.css';
 
 const quizQuestions = [
@@ -213,12 +212,10 @@ export default function InteractiveWidgetsLab({
             <span>Widgets</span>
           </Link>
           <nav className="ll-nav" aria-label="Điều hướng">
-            <Link href="/landing-lab/zim">Xem Mẫu ZIM</Link>
-            <Link href="/landing-lab">So sánh 8 mẫu</Link>
             <Link href="/tests">Kho đề ({tests.length})</Link>
           </nav>
           <div style={{ display: 'flex', gap: 8 }}>
-            <Link href="/landing-lab/zim" className="ll-btn ll-btn-primary">Quay lại ZIM</Link>
+            <Link href="/" className="ll-btn ll-btn-primary">Về ZLAB</Link>
             <Link href="/login" className="ll-btn">Đăng nhập</Link>
           </div>
         </div>
@@ -229,7 +226,7 @@ export default function InteractiveWidgetsLab({
           <span className="ll-pill ll-pill-yellow"><Sparkles size={14} aria-hidden="true" /> Phòng thử nghiệm 8 Widget Tương tác (Mobile &amp; PC)</span>
           <h1>Chạm, kéo, lật và thử từng tính năng để chọn đưa vào trang chính</h1>
           <p className="ll-muted" style={{ margin: 0, maxWidth: 780, lineHeight: 1.65 }}>
-            Mỗi khối được đánh số <strong>#01 – #08</strong>. Bạn có thể trải nghiệm trực tiếp trên điện thoại hoặc máy tính rồi chọn các widget ưng ý nhất để ghép vào trang ZIM.
+            Mỗi khối được đánh số <strong>#01 – #08</strong>. Bạn có thể trải nghiệm trực tiếp trên điện thoại hoặc máy tính.
           </p>
         </section>
 
@@ -657,7 +654,6 @@ export default function InteractiveWidgetsLab({
         </div>
       </main>
 
-      <ConceptSwitcher current="widgets" />
     </>
   );
 }

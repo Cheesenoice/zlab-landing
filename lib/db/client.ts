@@ -8,6 +8,7 @@ import { seedAssignments } from './seed-assignments.ts';
 import { seedIeltsPractice } from './seed-ielts.ts';
 import { seedIeltsV3 } from './seed-ielts-v3.ts';
 import { seedTimetable } from './seed-timetable.ts';
+import { applyDemoProfiles } from './demo-profiles.ts';
 import { seedDenseCampus } from './seed-dense-campus.ts';
 
 const globalForDb = globalThis as typeof globalThis & { zlabDatabase?: DatabaseSync };
@@ -39,6 +40,7 @@ export function getDb(): DatabaseSync {
     db.exec('PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000; PRAGMA journal_mode = WAL;');
     initSchema(db);
     runMigrations(db);
+    const freshDemo = !db.prepare('SELECT 1 FROM users LIMIT 1').get();
     seedDatabase(db);
     initializeSeed(db, 'seed_timetable_v1', () => {
       if (!db.prepare('SELECT 1 FROM timetable_slots LIMIT 1').get()) seedTimetable(db);
@@ -47,6 +49,10 @@ export function getDb(): DatabaseSync {
     initializeSeed(db, 'seed_ielts_v1', () => seedIeltsPractice(db));
     initializeSeed(db, 'seed_ielts_v3', () => seedIeltsV3(db));
     initializeSeed(db, 'seed_dense_campus_v1', () => seedDenseCampus(db));
+    if (freshDemo) db.exec("UPDATE classes SET is_demo=1 WHERE id LIKE 'cls-%'");
+    if (db.prepare("SELECT 1 FROM schema_migrations WHERE id='seed_puzzle_programs_v1'").get()) {
+      initializeSeed(db, 'seed_puzzle_profiles_v1', () => applyDemoProfiles(db));
+    }
   } catch (error) {
     db.close();
     throw error;

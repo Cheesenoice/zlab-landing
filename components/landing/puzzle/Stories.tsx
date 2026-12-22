@@ -1,56 +1,249 @@
 'use client';
 
 import Image from 'next/image';
-import { useState } from 'react';
-import { ArrowLeft, ArrowRight, Quote } from 'lucide-react';
-import s from './puzzle.module.css';
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react';
+import { animate, type AnimationPlaybackControls } from 'motion';
+import { ArrowLeft, ArrowRight, Maximize2, X } from 'lucide-react';
+import { Medal } from './Stationery';
+import s from './stories.module.css';
 
-const stories = [
-  {
-    name: 'Kiều Phụng',
-    score: 'IELTS 7.0',
-    file: 'kieu-phung',
-    quote: 'Em quyết định học IELTS vì muốn có thêm lợi thế xét tuyển đại học. Khi đạt 7.0 IELTS, em đã có thêm cơ hội để bước vào Đại học Bách Khoa.',
-  },
-  {
-    name: 'Phương Uyên',
-    score: 'IELTS 6.0',
-    file: 'phuong-uyen',
-    quote: 'Mình từng nghĩ IELTS chỉ dành cho những bạn học giỏi tiếng Anh. Nhưng giờ mình đã chứng minh rằng chỉ cần đúng phương pháp, 6.0 Overall hoàn toàn có thể đạt được.',
-  },
-  {
-    name: 'Lê Tự Anh Khoa',
-    score: '10/10 Tiếng Anh tuyển sinh lớp 10',
-    file: 'anh-khoa',
-    quote: 'Nhờ sự đồng hành tận tâm của các thầy cô tại Anh ngữ ZLAB, mình đã đạt 10/10 môn Tiếng Anh trong kỳ thi Tuyển sinh 10 và trúng tuyển THPT Chuyên Lê Hồng Phong.',
-  },
+import type { StudentStory } from './stories-data';
+
+const stationery = [
+  ['#99ebd8', '#ffb9d9'], ['#ffea85', '#a9dafe'], ['#ffc9a7', '#99ebd8'],
+  ['#bce1ff', '#ffdc55'], ['#ffd0e2', '#a5eedc'], ['#d6cbff', '#ffdc55'],
 ];
+// Keep adjacent notes distinct, including the last-to-first transition.
+function pickColors(stories: StudentStory[]) {
+  const colors = new Map<string, string[]>();
+  stories.forEach(({ id }, i) => {
+    const previous = i ? colors.get(stories[i - 1].id) : undefined;
+    const before = i > 1 ? colors.get(stories[i - 2].id) : undefined;
+    const first = i >= stories.length - 2 ? colors.get(stories[0].id) : undefined;
+    const second = i === stories.length - 1 && i > 1 ? colors.get(stories[1].id) : undefined;
+    const choices = stationery.filter(pair => ![previous, before, first, second].includes(pair));
+    colors.set(id, choices[Math.floor(Math.random() * choices.length)]);
+  });
+  return colors;
+}
 
-export function Stories() {
+function Poster({ story }: { story: StudentStory }) {
+  return story.ratio ? (
+    <span className={s.corrected} style={{ '--ratio': story.ratio } as CSSProperties}>
+      <Image src={story.src} alt={story.name + ' · ' + story.result} fill draggable={false} />
+    </span>
+  ) : (
+    <img src={story.src} alt={story.name + ' · ' + story.result} draggable={false} />
+  );
+}
+
+const slideDuration = 2250;
+
+export function Stories({ stories }: { stories: StudentStory[] }) {
+  if (!stories.length) return null;
+  return <Deck key={JSON.stringify(stories.map(story => story.id))} stories={stories} />;
+}
+
+function Deck({ stories }: { stories: StudentStory[] }) {
+  const total = stories.length;
+  const wrap = (value: number) => ((value % total) + total) % total;
+  const [colors, setColors] = useState(new Map<string, string[]>());
+  useLayoutEffect(() => {
+    setColors(pickColors(stories));
+  }, [stories]);
   const [index, setIndex] = useState(0);
-  const story = stories[index];
+  const [inView, setInView] = useState(false);
+  const [visible, setVisible] = useState(false);
+  const [holding, setHolding] = useState(false);
+  const [expanded, setExpanded] = useState(false);
+  const stack = useRef<HTMLDivElement>(null);
+  const animation = useRef<AnimationPlaybackControls | null>(null);
+  const previousIndex = useRef(0);
+  const dialog = useRef<HTMLDialogElement>(null);
+  const activeCard = useRef<HTMLButtonElement>(null);
+  const start = useRef<{ x: number; y: number; id: number; time: number; width: number; position: number } | null>(null);
+  const swiped = useRef(false);
+  const swipeDuration = useRef(0);
+  const current = stories[index];
+  const playing = total > 1 && inView && visible && !holding && !expanded;
+
+  // Keep the old visual position through React's index change, then glide to center.
+  function settle(step: number, duration = 0) {
+    animation.current?.stop();
+    const deck = stack.current!;
+    const from = Number(deck.style.getPropertyValue('--drag')) + step;
+    if (!from) {
+      deck.style.removeProperty('--drag');
+      return;
+    }
+    deck.style.setProperty('--drag', String(from));
+    animation.current = animate(from, 0, {
+      duration: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0.15 : duration || 1.75,
+      ease: duration ? [0.16, 0.8, 0.32, 1] : [0.36, 0.1, 0.25, 1],
+      onUpdate: value => deck.style.setProperty('--drag', String(value)),
+      onComplete: () => deck.style.removeProperty('--drag'),
+    });
+  }
+
+  useLayoutEffect(() => {
+    const delta = index - previousIndex.current;
+    const step = delta > total / 2 ? delta - total : delta < -total / 2 ? delta + total : delta;
+    previousIndex.current = index;
+    if (step) settle(step, swipeDuration.current);
+    swipeDuration.current = 0;
+    return () => animation.current?.stop();
+  }, [index]);
+
+  useEffect(() => {
+    const observer = new IntersectionObserver(([entry]) => setInView(entry.isIntersecting));
+    observer.observe(stack.current!);
+    const updateVisibility = () => setVisible(!document.hidden);
+    updateVisibility();
+    document.addEventListener('visibilitychange', updateVisibility);
+    return () => {
+      observer.disconnect();
+      document.removeEventListener('visibilitychange', updateVisibility);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!playing) return;
+    const timer = window.setTimeout(() => setIndex(previous => wrap(previous + 1)), slideDuration);
+    return () => window.clearTimeout(timer);
+  }, [playing, index]);
+
+  function move(step: number) {
+    if (activeCard.current === document.activeElement) {
+      requestAnimationFrame(() => activeCard.current?.focus({ preventScroll: true }));
+    }
+    setIndex(previous => wrap(previous + step));
+  }
+
+  function onKeyDown(event: KeyboardEvent) {
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+    event.preventDefault();
+    move(event.key === 'ArrowLeft' ? -1 : 1);
+  }
+
+  function begin(event: PointerEvent<HTMLElement>) {
+    if (total === 1 || !event.isPrimary || event.button !== 0) return;
+    swiped.current = false;
+    setHolding(true);
+    animation.current?.stop();
+    const position = Number(stack.current!.style.getPropertyValue('--drag'));
+    start.current = {
+      x: event.clientX, y: event.clientY, id: event.pointerId,
+      time: event.timeStamp, width: stack.current!.offsetWidth, position,
+    };
+    event.currentTarget.setPointerCapture(event.pointerId);
+  }
+
+  function drag(event: PointerEvent<HTMLElement>) {
+    const origin = start.current;
+    if (!origin || event.pointerId !== origin.id) return;
+    const dx = event.clientX - origin.x;
+    if (!swiped.current && Math.abs(dx) < Math.max(7, Math.abs(event.clientY - origin.y))) return;
+    swiped.current = true;
+    if (expanded) return;
+    const deck = stack.current!;
+    const progress = Math.min(1, Math.max(-1, origin.position + dx / origin.width));
+    deck.dataset.dragging = 'true';
+    deck.style.setProperty('--drag', String(progress));
+  }
+
+  function release(step = 0, duration = 0.2) {
+    start.current = null;
+    setHolding(false);
+    const deck = stack.current!;
+    delete deck.dataset.dragging;
+    if (step) {
+      swipeDuration.current = duration;
+      move(step);
+    } else {
+      settle(0, duration);
+    }
+  }
+
+  function finish(event: PointerEvent<HTMLElement>) {
+    const origin = start.current;
+    if (!origin || origin.id !== event.pointerId) return;
+    const dx = event.clientX - origin.x;
+    const dy = event.clientY - origin.y;
+    const speed = Math.abs(dx) / Math.max(1, event.timeStamp - origin.time);
+    if (Math.abs(dx) > Math.abs(dy) && (Math.abs(dx) > origin.width * 0.2 || (Math.abs(dx) > 16 && speed > 0.45))) {
+      swiped.current = true;
+      // A swipe may catch autoplay before the new index is visually centered.
+      const target = Math.round(origin.position) + Math.sign(dx);
+      release(-Math.max(-1, Math.min(1, target)), Math.max(0.16, 0.28 - speed * 0.1));
+    } else release();
+  }
+
+  const swipe = {
+    onPointerDown: begin, onPointerMove: drag, onPointerUp: finish,
+    onPointerCancel: () => release(),
+    onLostPointerCapture: (event: PointerEvent) => {
+      if (start.current?.id === event.pointerId) release();
+    },
+  };
+  const controls = total > 1 && (
+    <div className={s.controls}>
+      <button type="button" aria-label="Thành tích trước" onClick={() => move(-1)}><ArrowLeft /></button>
+      <span aria-live={playing ? 'off' : 'polite'} aria-atomic="true">
+        {String(index + 1).padStart(2, '0')} / {total}
+        <span className="sr-only"> · {current.name} · {current.result}</span>
+      </span>
+      <button type="button" aria-label="Thành tích tiếp theo" onClick={() => move(1)}><ArrowRight /></button>
+    </div>
+  );
+
   return (
-    <div className={s.story}>
-      <Image src={'/assets/' + story.file + '.jpg'} alt={'Poster thành tích của ' + story.name} width={380} height={570} />
-      <div>
-        <p className={s.label}>Thành tích học viên</p>
-        <h2>Học viên ZLAB chia sẻ</h2>
-        <Quote fill="currentColor" size={38} />
-        <div aria-live="polite">
-          <blockquote>{story.quote}</blockquote>
-          <h3>{story.name}</h3>
-          <b>{story.score}</b>
-        </div>
-        <div className={s.controls}>
-          <button type="button" aria-label="Học viên trước" onClick={() => setIndex((index + stories.length - 1) % stories.length)}>
-            <ArrowLeft />
-          </button>
-          {index + 1} / {stories.length}
-          <button type="button" aria-label="Học viên tiếp theo" onClick={() => setIndex((index + 1) % stories.length)}>
-            <ArrowRight />
-          </button>
+    <div className={s.gallery} role="region" aria-roledescription="băng chuyền" aria-labelledby="achievements" onKeyDown={onKeyDown}>
+      <h2 id="achievements">Thành tích <em>học viên</em></h2>
+      <div className={s.viewport}>
+        <div className={s.stack} ref={stack}>
+          {(total === 1 ? [0] : [-2, -1, 0, 1, 2]).map(offset => {
+            const position = wrap(index + offset);
+            const story = stories[position];
+            const [paper, tape] = colors.get(story.id) ?? stationery[position % stationery.length];
+            const active = offset === 0;
+            return (
+              <button key={total < 5 ? offset : story.id} type="button" className={s.card} data-offset={offset} style={{ '--paper': paper, '--tape': tape } as CSSProperties}
+                aria-hidden={Math.abs(offset) === 2}
+                ref={active ? activeCard : undefined} tabIndex={active ? 0 : -1}
+                aria-label={(active ? 'Phóng to ảnh ' : 'Xem ') + story.name + ' · ' + story.result}
+                {...swipe}
+                onClick={event => {
+                  if (event.detail && swiped.current) return;
+                  if (active) {
+                    setExpanded(true);
+                    dialog.current?.showModal();
+                  }
+                  else move(offset);
+                }}>
+                <span className={s.media}>
+                  <Poster story={story} />
+                </span>
+                <span className={s.caption}>
+                  <strong>{story.name}</strong>
+                  <span>{story.result}</span>
+                </span>
+                <span className={s.zoom}><Maximize2 size={17}/></span>
+              </button>
+            );
+          })}
         </div>
       </div>
+      <Medal className={s.piece}/>
+      {controls}
+      <dialog ref={dialog} className={s.viewer} aria-label="Xem ảnh thành tích"
+        onClose={() => setExpanded(false)}
+        onClick={event => { if (event.target === event.currentTarget) dialog.current?.close(); }}>
+        <button type="button" className={s.close} aria-label="Đóng ảnh" onClick={() => dialog.current?.close()}><X /></button>
+        <div className={s.large} {...swipe}>
+          <div className={s.enlarged} key={current.src}><Poster story={current} /></div>
+        </div>
+        {controls}
+      </dialog>
     </div>
   );
 }

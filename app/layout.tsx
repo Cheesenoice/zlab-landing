@@ -20,7 +20,7 @@ export const metadata:Metadata={
   title:'ZLAB — Học hết mình. Bật chất riêng bạn.',
   description:'IELTS, Cambridge KET, tiếng Anh, Toán và Văn tại Nhà Bè. Tìm lớp phù hợp cùng ZLAB.',
   appleWebApp:{capable:true,statusBarStyle:'default',title:'ZLAB'},
-  icons:{icon:[{url:'/icon.png',type:'image/png',sizes:'64x64'}],apple:[{url:'/apple-icon.png',sizes:'180x180'}]},
+  icons:{icon:[{url:'/icon.png?v=zlab',type:'image/png',sizes:'64x64'}],apple:[{url:'/apple-icon.png',sizes:'180x180'}]},
   openGraph:{title:'ZLAB — Học hết mình. Bật chất riêng bạn.',description:'IELTS, Cambridge KET, tiếng Anh, Toán và Văn tại Nhà Bè. Tìm lớp phù hợp cùng ZLAB.',images:[{url:'/assets/logo.png',width:512,height:512,alt:'Logo ZLAB'}]},
 };
 export default function RootLayout({children}:{children:React.ReactNode}){return <html lang="vi"><body className={`${vietnam.variable} ${space.variable}`}>{children}</body></html>}

@@ -1,0 +1,5 @@
+.brand { display: block; width: 194px; height: auto }
+
+@media (max-width: 900px) {
+  .brand { width: clamp(140px, 41vw, 164px) }
+}

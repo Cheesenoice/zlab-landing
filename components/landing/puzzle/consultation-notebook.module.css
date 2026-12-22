@@ -1,0 +1,250 @@
+.launch {
+  position: fixed;
+  z-index: 45;
+  right: max(21px,env(safe-area-inset-right));
+  bottom: calc(23px + env(safe-area-inset-bottom));
+  width: 128px;
+  padding: 0;
+  border: none;
+  border-radius: 12px;
+  background: transparent;
+  cursor: pointer;
+}
+.launch svg {
+  display: block;
+  width: 100%;
+  filter: drop-shadow(0 3px 5px #143b892b);
+}
+.sticker {
+  filter: drop-shadow(1.5px 0 white) drop-shadow(-1.5px 0 white) drop-shadow(0 1.5px white) drop-shadow(0 -1.5px white);
+}
+
+:global(html):has(.dialog:modal) { overflow: hidden }
+.dialog[open]:not(:modal) {
+  position: fixed;
+  inset: auto 16px 94px auto;
+  z-index: 46;
+  margin: 0;
+  width: min(368px,calc(100% - 22px));
+  max-height: calc(100dvh - 102px);
+  transform-origin: bottom right;
+}
+.dialog {
+  width: min(368px,calc(100% - 12px));
+  max-width: none;
+  max-height: calc(100dvh - 24px);
+  margin: auto;
+  padding: 18px 8px 12px;
+  background: transparent;
+  border: 0;
+  color: var(--ink);
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+.dialog::backdrop {
+  background: #13284466;
+  backdrop-filter: blur(3px);
+}
+.paper {
+  position: relative;
+  padding: 16px 21px 21px;
+  border: 1px solid #d4dff2;
+  border-radius: 22px;
+  background: white;
+  box-shadow: 0 3px 11px #203b721a;
+}
+.clip {
+  position: absolute;
+  top: -14px;
+  right: 20%;
+  width: 17px;
+  transform: rotate(12deg);
+  z-index: 2;
+  pointer-events: none;
+}
+.titleBar {
+  position: sticky;
+  top: -18px;
+  z-index: 1;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0;
+  margin-right: -6px;
+  background: white;
+}
+.dialog { scroll-padding-top: 80px }
+.close {
+  flex-shrink: 0;
+  background: white;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  color: #53627a;
+  border-radius: 50%;
+}
+.paper h2 {
+  display: flex;
+  align-items: center;
+  font-size: clamp(22px,7.5vw,30px);
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -.065em;
+  gap: .21em;
+}
+.paper h2 em { white-space: nowrap }
+.highlight { position: relative; isolation: isolate }
+.highlight::before {
+  content: '';
+  position: absolute;
+  inset: 65% -5% 10%;
+  transform: rotate(-4deg);
+  background: #ffea85;
+  z-index: -1;
+}
+.paper > p { color: #465370; font-size: 13px; line-height: 1.5; margin: 0; text-wrap: pretty }
+.paper form { grid-template-columns: minmax(0,1fr); margin-top: 16px; gap: 4px }
+.paper form label { font-size: 14px; font-weight: 600; line-height: 1.4; gap: 6px }
+.paper form :is(input,select,textarea) {
+  background: white;
+  border: 1px solid #96adce;
+  min-height: 45px;
+  padding: 10px 12px;
+  font-size: 16px;
+  font-weight: 400;
+  color: var(--ink);
+}
+.paper form textarea { resize: vertical }
+.paper details {
+  min-width: 0;
+  margin-block: 6px;
+  border-radius: 12px;
+  background: #f1f6ff;
+  border: 1px solid #c7d8f6;
+}
+.paper details[open] { background: #f1f7ff; margin-block: 3px }
+.paper summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 40px;
+  color: #395489;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  list-style: none;
+}
+.paper details summary {
+  padding: 0 12px;
+  min-height: 44px;
+  font-weight: 600;
+  color: #204eae;
+  border-radius: 11px;
+  background: #f1f6ff;
+  transition: background-color .18s;
+}
+.paper details[open] summary { border-radius: 11px 11px 0 0; margin-bottom: 6px }
+.paper details label { margin-inline: 10px }
+.paper summary::-webkit-details-marker { display: none }
+.paper summary svg { transition: transform .3s }
+.paper details[open] summary svg { transform: rotate(180deg) }
+.paper details label { margin-bottom: 12px }
+.paper form button, .paper .finish {
+  min-height: 46px;
+  padding: 10px 12px;
+  gap: 8px;
+  background: #164bdd;
+  color: white;
+  border-radius: 40px;
+  font-size: 15px;
+  font-weight: 600;
+}
+.finish { margin-top: 16px; width: 100% }
+.dialog :is(button,select,input,textarea,summary,a):focus-visible { outline: 3px solid #164bdd; outline-offset: 2px }
+.divider {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: #546078;
+  margin: 18px 0 13px;
+  font-size: 12px;
+  font-weight: 500;
+}
+.divider::before, .divider::after { content: ''; flex: 1; border-top: 1px solid #e3e9f3 }
+.channels { position: relative; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); isolation: isolate }
+.tiles { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 14px; pointer-events: none }
+.channels a {
+  position: relative;
+  color: var(--ink);
+  font-size: clamp(11px,3.15vw,12px);
+  font-weight: 600;
+  text-decoration: none;
+  border-radius: 0;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 6px;
+  min-height: 72px;
+}
+.channels a + a { padding-left: 10px }
+.channels a :is(img,svg) { width: 29px; height: 29px; transition: transform .26s ease-out }
+.channels a:last-child svg { color: #075b52; padding: 2px }
+@media(hover:hover) {
+  .paper :is(button[type=submit],.finish,.close):hover { color: var(--ink); background: #ffdf58 }
+  .channels a:hover :is(img,svg) { transform: translateY(-3px) rotate(-7deg) }
+  .paper details summary:hover { color: var(--blue); background: #d6e8ff }
+}
+.paper:has(details[open]) > :is(p,.divider,.channels) { display: none }
+.paper:has(details[open]) form { margin-top: 6px; gap: 2px }
+.paper details[open] label { margin-bottom: 7px; gap: 3px; font-size: 13px }
+.paper details[open] :is(input,select,textarea) { height: 42px; min-height: 42px; padding-block: 6px }
+@media(max-height:705px) {
+  .paper:has(details[open]) { padding-block: 8px 12px }
+  .paper:has(details[open]) form label { gap: 1px; font-size: 13px; margin-bottom: 4px }
+  .paper:has(details[open]) form :is(input,select,textarea) { height: 39px; min-height: 39px; padding-block: 5px }
+  .paper details[open] summary { min-height: 36px; margin-bottom: 3px }
+}
+@media(max-width:700px) {
+  .launch { right: 15px }
+}
+@media(max-width:600px) {
+  .launch { bottom: calc(13px + env(safe-area-inset-bottom)) }
+  .dialog { max-height: calc(100dvh - 14px) }
+}
+@media(max-width:360px) {
+  .paper { padding-inline: 16px }
+  .paper form button { font-size: 14px }
+  .paper input::placeholder { font-size: 14px }
+}
+@media(max-height:420px) {
+  .titleBar { position: static }
+  .dialog { scroll-padding-top: 12px }
+}
+@media(prefers-reduced-motion:no-preference) {
+  .dialog[open] { animation: openBook .5s cubic-bezier(.2,.75,.3,1) }
+  .dialog[open]:not(:modal) {
+    animation: none;
+    transition: opacity .5s ease-in-out, transform .54s cubic-bezier(.22,.65,.3,1);
+  }
+  .dialog[open]:not(:modal) .paper {
+    transform-origin: 86% 100%;
+    animation: unfold .29s cubic-bezier(.22,.61,.36,1);
+  }
+  @keyframes unfold {
+    from { opacity: 0; transform: translateY(12px) scale(.975) }
+    to { opacity: 1; transform: none }
+  }
+  .dialog[open].closing:not(:modal) {
+    opacity: 0;
+    transform: translateY(28px) scale(.9);
+    transition-duration: .64s;
+    transition-timing-function: ease-in-out;
+  }
+  @keyframes openBook {
+    from { opacity: 0; transform: translateY(20px) rotate(-2deg) scale(.96) }
+    to { opacity: 1; transform: none }
+  }
+}

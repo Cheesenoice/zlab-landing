@@ -3,7 +3,7 @@ import { all, classSelect, insert, managedClass, now, transaction } from '@/lib/
 import { ADMIN, authorized, body, json } from '@/lib/api/http';
 
 export async function GET() {
-  return authorized(ADMIN, () => json({ classes: all(`${classSelect} ORDER BY c.start_date DESC, c.id`) }));
+  return authorized(ADMIN, () => json({ classes: all(`${classSelect} ORDER BY c.sort_order,c.start_date DESC, c.id`) }));
 }
 
 export async function POST(request: Request) {

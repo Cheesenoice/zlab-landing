@@ -1,43 +1,17 @@
-import type { Metadata } from 'next';
-import { Lora } from 'next/font/google';
-import PuzzleScheduleStudio from '@/components/landing/puzzle/PuzzleScheduleStudio';
-import { landingSettings, publicClasses, publicCourses } from '@/lib/public/data';
-import { categories } from '@/lib/public/shared';
-import type { CourseCategory } from '@/lib/types/zlab';
-import s from '@/components/landing/puzzle/puzzle-schedule.module.css';
+import { notFound, redirect } from 'next/navigation';
+import { publicPrograms, publicCourses } from '@/lib/public/data';
+import { catalogUrl } from '@/components/landing/puzzle/programs-data';
 
-const serif = Lora({ style: 'italic', weight: '500', subsets: ['latin', 'vietnamese'], variable: '--serif' });
-
-export const dynamic = 'force-dynamic';
-export const metadata: Metadata = {
-  title: 'Lịch học & Chọn chỗ (ZLAB Puzzle) | ZLAB',
-  description: 'Chọn cặp ngày học, lọc theo chương trình và xem sơ đồ chỗ ngồi lớp học phong cách ZLAB Puzzle.',
-};
-
-export default async function PuzzleSchedulePage({
-  searchParams,
-}: {
-  searchParams: Promise<{ category?: string | string[]; course?: string | string[] }>;
-}) {
+// Keep existing bookmarks that use the full course title.
+export default async function PuzzleSchedulePage({ searchParams }: PageProps<'/schedule/puzzle'>) {
   const { category, course } = await searchParams;
-  const selectedCategory = typeof category === 'string' && Object.hasOwn(categories, category)
-    ? (category as CourseCategory)
-    : undefined;
-  const selectedCourse = typeof course === 'string' ? course : undefined;
-
-  const { content } = landingSettings();
-  const classes = publicClasses();
-  const courses = publicCourses();
-
-  return (
-    <div className={[s.page, serif.variable].join(' ')}>
-      <PuzzleScheduleStudio
-        classes={classes}
-        courses={courses}
-        contact={content}
-        initialCategory={selectedCategory}
-        initialCourse={selectedCourse}
-      />
-    </div>
-  );
+  if (typeof course === 'string' && course) {
+    const match = publicCourses().find(item =>
+      [item.title, item.code].some(value => value.toLowerCase() === course.trim().toLowerCase()));
+    if (!match || (category && category !== match.category)) notFound();
+    redirect(catalogUrl(match.program_id!, match.code));
+  }
+  const group = publicPrograms().find(item => item.category === category);
+  if (group) redirect(catalogUrl(group.id));
+  redirect('/landing-lab/puzzle#chi-tiet-khoa-hoc');
 }

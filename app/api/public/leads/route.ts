@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { now, one } from '@/lib/api/db';
 import { body, choice, fail, json, nullableText, respond, text } from '@/lib/api/http';
 import { dispatchLeadEvent } from '@/lib/automation/dispatch';
-import { consultationCourses, consultationSchedules } from '@/lib/public/consultation';
+import { consultationCourses } from '@/lib/public/consultation';
 import type { ConsultationLead } from '@/lib/types/zlab';
 
 export async function POST(request: Request) {
@@ -16,9 +16,8 @@ export async function POST(request: Request) {
     if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) fail(400, 'Invalid email address');
 
     const course = nullableText(input.target_course ?? null, 'target_course', 80);
-    const schedule = nullableText(input.preferred_schedule ?? null, 'preferred_schedule', 40);
+    const preferredSchedule = nullableText(input.preferred_schedule ?? null, 'preferred_schedule', 40);
     const targetCourse = course ? choice(course, 'target_course', consultationCourses) : null;
-    const preferredSchedule = schedule ? choice(schedule, 'preferred_schedule', consultationSchedules) : null;
     const notes = nullableText(input.notes ?? null, 'notes', 1000);
     const sourcePage = text(input.source_page, 'source_page', 200);
     if (!/^\/(?:[a-z0-9_-]+(?:\/[a-z0-9_-]+)*)?$/i.test(sourcePage)) fail(400, 'Invalid source_page');

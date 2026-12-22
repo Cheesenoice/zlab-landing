@@ -1,10 +1,15 @@
 import { getDb } from '@/lib/db/client';
 import { extractHintText, publicOptions, publicSectionsJson } from '@/lib/api/quizzes';
+import type { CatalogProgram } from './shared';
 import type { CourseCategory, Post, Quiz } from '@/lib/types/zlab';
 import type { LandingContent, PublicClass, PublicCourse, PublicPostPreview, PublicSampleTest } from './shared';
 
 const plain = <T,>(row: T | undefined): T | undefined => (row ? { ...row } : undefined);
 const plainAll = <T,>(rows: T[]): T[] => rows.map((row) => ({ ...row }));
+
+export function publicPrograms() {
+  return plainAll(getDb().prepare('SELECT * FROM programs WHERE is_published=1 ORDER BY sort_order,title').all() as unknown as CatalogProgram[]);
+}
 
 export function publicCourses(category?: CourseCategory): PublicCourse[] {
   return plainAll(getDb().prepare(`
@@ -14,29 +19,30 @@ export function publicCourses(category?: CourseCategory): PublicCourse[] {
           WHERE e.class_id = c.id AND e.status = 'ACTIVE')) AS seats
       FROM classes c
       WHERE c.is_public_schedule = 1 AND c.status = 'OPEN'
+        AND substr(c.start_date, 1, 10) >= date('now', '+7 hours')
     ), availability AS (
       SELECT course_id, COUNT(*) AS open_class_count, SUM(seats) AS open_seat_count
-      FROM open_classes GROUP BY course_id
+      FROM open_classes WHERE seats > 0 GROUP BY course_id
     )
-    SELECT co.id, co.code, co.title, co.category, co.level_label, co.description, co.duration_text, co.tuition_fee,
+    SELECT co.short_title,co.audience,co.focus,co.fee_period,co.program_id,co.color,co.image_url,co.sort_order,co.id, co.code, co.title, co.category, co.level_label, co.description, co.duration_text, co.tuition_fee,
       COALESCE(a.open_class_count, 0) AS open_class_count, COALESCE(a.open_seat_count, 0) AS open_seat_count
-    FROM courses co
+    FROM courses co JOIN programs p ON p.id=co.program_id AND p.is_published=1
     LEFT JOIN availability a ON a.course_id = co.id
     WHERE co.is_published = 1 AND (? IS NULL OR co.category = ?)
-    ORDER BY co.created_at, co.title, co.id
+    ORDER BY p.sort_order,co.sort_order,co.created_at, co.title, co.id
   `).all(category ?? null, category ?? null) as unknown as PublicCourse[]);
 }
 
 export function publicClasses(category?: CourseCategory): PublicClass[] {
   return plainAll(getDb().prepare(`
-    SELECT c.id, c.code, c.name, co.title AS course_title, co.category, co.level_label,
+    SELECT c.description,c.is_demo,c.color,c.image_url,c.sort_order,c.id, c.course_id, c.code, c.name, co.title AS course_title, co.category, co.level_label,
            co.tuition_fee, co.duration_text, u.full_name AS teacher_name, c.campus, c.schedule_text, c.start_date,
            c.max_students, c.status,
            (SELECT COUNT(*) FROM class_enrollments e WHERE e.class_id = c.id AND e.status = 'ACTIVE') AS enrolled_count
-    FROM classes c JOIN courses co ON co.id = c.course_id JOIN users u ON u.id = c.teacher_id
+    FROM classes c JOIN courses co ON co.id = c.course_id AND co.is_published=1 JOIN programs p ON p.id=co.program_id AND p.is_published=1 JOIN users u ON u.id = c.teacher_id
     WHERE c.is_public_schedule = 1 AND c.status IN ('OPEN', 'ONGOING')
       AND (? IS NULL OR co.category = ?)
-    ORDER BY CASE c.status WHEN 'OPEN' THEN 0 ELSE 1 END, c.start_date, c.id
+    ORDER BY c.sort_order, CASE c.status WHEN 'OPEN' THEN 0 ELSE 1 END, c.start_date, c.id
   `).all(category ?? null, category ?? null) as unknown as PublicClass[]);
 }
 

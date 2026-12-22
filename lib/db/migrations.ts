@@ -1,3 +1,4 @@
+import { topics, schedules } from '../../components/landing/puzzle/published-programs.ts';
 import type { DatabaseSync } from 'node:sqlite';
 import { seedLeadsAndWebhooks } from './seed-leads.ts';
 
@@ -287,6 +288,86 @@ const migrations: readonly Migration[] = [
         evidence_quote: 'TEXT',
         explanation_steps_json: 'TEXT',
       });
+    },
+  },
+  {
+    id: '008_program_catalog',
+    up(db) {
+      db.exec(`
+        CREATE TABLE programs (
+          id TEXT PRIMARY KEY, category TEXT NOT NULL, title TEXT NOT NULL, subtitle TEXT,
+          sticker INTEGER NOT NULL DEFAULT 0, is_published INTEGER NOT NULL DEFAULT 1,
+          color TEXT, image_url TEXT, sort_order INTEGER NOT NULL DEFAULT 100
+        );
+        ALTER TABLE courses ADD COLUMN program_id TEXT REFERENCES programs(id) ON DELETE RESTRICT;
+        CREATE INDEX courses_program ON courses(program_id);
+        ALTER TABLE courses ADD COLUMN color TEXT;
+        ALTER TABLE courses ADD COLUMN image_url TEXT;
+        ALTER TABLE courses ADD COLUMN sort_order INTEGER NOT NULL DEFAULT 100;
+        ALTER TABLE classes ADD COLUMN color TEXT;
+        ALTER TABLE classes ADD COLUMN image_url TEXT;
+        ALTER TABLE classes ADD COLUMN sort_order INTEGER NOT NULL DEFAULT 100;
+      `);
+      const defaults = [
+  {
+    key: 'THCS_THPT', slug: 'tieng-anh-pho-thong', title: 'Tiếng Anh THCS–THPT',
+    subtitle: 'Ôn ngữ pháp, luyện giao tiếp và ôn thi tiếng Anh vào lớp 10.',
+    color: '#ffea85', photo: 'hero-classroom', sticker: 0,
+  },
+  {
+    key: 'CAMBRIDGE', slug: 'cambridge', title: 'Cambridge',
+    subtitle: 'KET tiêu chuẩn, KET toàn diện và lộ trình lên PET (B1).',
+    color: '#d7c6ff', photo: 'cambridge-class', sticker: 1,
+  },
+  {
+    key: 'IELTS', slug: 'ielts', title: 'IELTS',
+    subtitle: 'Pre-IELTS, Foundation, Heroer và Intensive theo từng mức điểm.',
+    color: '#99ebd8', photo: 'speaking-1on1', sticker: 2,
+  },
+  {
+    key: 'TOAN_VAN', slug: 'toan-ngu-van', title: 'Toán & Ngữ văn',
+    subtitle: 'Lớp theo khối 6–9 và nhóm bổ trợ Toán, Văn cho học sinh lớp 6–8.',
+    color: '#ffc9a7', photo: 'reading-lab', sticker: 3,
+  },
+];
+      defaults.forEach((g,i) => {
+        db.prepare('INSERT INTO programs VALUES (?,?,?,?,?,1,?,?,?)').run(g.slug,g.key,g.title,g.subtitle,g.sticker,g.color,'/assets/demo/'+g.photo+'.jpg',10*i+10);
+        db.prepare('UPDATE courses SET program_id=? WHERE category=?').run(g.slug,g.key);
+      });
+      db.exec(`
+        UPDATE courses SET is_published=0 WHERE id IN ('crs-thcs-thpt','crs-toan-van')
+          AND EXISTS (SELECT 1 FROM schema_migrations WHERE id='seed_puzzle_programs_v1');
+        CREATE TRIGGER program_default AFTER INSERT ON courses WHEN NEW.program_id IS NULL BEGIN
+          UPDATE courses SET program_id=(SELECT id FROM programs WHERE category=NEW.category ORDER BY sort_order,id LIMIT 1) WHERE id=NEW.id;
+        END;
+      `);
+    },
+  },
+  {
+    id: '009_puzzle_content',
+    up(db) {
+      db.exec(`
+        ALTER TABLE programs ADD COLUMN description TEXT;
+        ALTER TABLE programs ADD COLUMN reference_schedule TEXT;
+        ALTER TABLE programs ADD COLUMN schedule_notice TEXT;
+        ALTER TABLE courses ADD COLUMN short_title TEXT;
+        ALTER TABLE courses ADD COLUMN audience TEXT;
+        ALTER TABLE courses ADD COLUMN focus TEXT;
+        ALTER TABLE courses ADD COLUMN fee_period TEXT;
+        ALTER TABLE classes ADD COLUMN description TEXT;
+        ALTER TABLE classes ADD COLUMN is_demo INTEGER NOT NULL DEFAULT 0 CHECK(is_demo IN (0,1));
+        UPDATE classes SET is_demo=1 WHERE id LIKE 'demo-class-%' OR id LIKE 'cls-%';
+      `);
+      const original = {THCS_THPT:'tieng-anh-pho-thong',CAMBRIDGE:'cambridge',IELTS:'ielts',TOAN_VAN:'toan-ngu-van'};
+      for (const key of Object.keys(original) as Array<keyof typeof original>) {
+        const history = schedules[key].map(row => row.join(' · ')).join('\n\n');
+        db.prepare('UPDATE programs SET reference_schedule=?,schedule_notice=? WHERE id=?')
+          .run(history,'Liên hệ ZLAB để xác nhận lịch mới và học phí.',original[key]);
+        topics[key].forEach((topic,index) => {
+          db.prepare(`UPDATE courses SET short_title=?, focus=?, sort_order=CASE WHEN sort_order=100 THEN ? ELSE sort_order END
+            WHERE code=? AND program_id=?`).run(topic.label,topic.focus,(index+1)*10,topic.code,original[key]);
+        });
+      }
     },
   },
 ];

@@ -19,7 +19,7 @@
   background: var(--ll-paper);
   color: var(--ll-ink);
   font-family: var(--ll-font);
-  padding-bottom: 84px;
+
 }
 
 .ll-root :is(a, button, input, select, textarea):focus-visible {
@@ -670,38 +670,11 @@
   cursor: pointer;
 }
 
-.ll-switcher {
-  position: fixed;
-  left: 16px;
-  bottom: 16px;
-  z-index: 44;
-  display: inline-flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 4px;
-  max-width: calc(100vw - 175px);
-  padding: 5px;
-  border: 1px solid var(--ll-line);
-  border-radius: 999px;
-  background: rgba(255, 254, 249, .95);
-  backdrop-filter: blur(8px);
-  box-shadow: var(--ll-shadow);
-}
 
-.ll-switcher a {
-  padding: 6px 11px;
-  border-radius: 999px;
-  font-size: .8rem;
-  font-weight: 700;
-  color: var(--ll-ink);
-  text-decoration: none;
-  white-space: nowrap;
-}
 
-.ll-switcher a[aria-current="page"] {
-  background: var(--ll-blue);
-  color: var(--ll-paper);
-}
+
+
+
 
 .ll-footer {
   border-top: 1px solid var(--ll-line);
@@ -1131,19 +1104,10 @@
   .ll-header-inner { gap: 8px; }
   .ll-brand span { font-size: .95rem; max-width: 112px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .ll-header .ll-btn { padding: 7px 10px; font-size: .78rem; white-space: nowrap; }
-  .ll-switcher {
-    left: 10px;
-    right: 10px;
-    bottom: 10px;
-    max-width: none;
-    flex-wrap: nowrap;
-    justify-content: flex-start;
-    overflow-x: auto;
-    scrollbar-width: none;
-  }
-  .ll-switcher::-webkit-scrollbar { display: none; }
+
+
   .ll-chat-trigger { bottom: 66px; right: 12px; }
-  .ll-root { padding-bottom: 126px; }
+
 }
 
 @media (prefers-reduced-motion: reduce) {

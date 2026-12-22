@@ -51,7 +51,26 @@ export function passwordHash(value: unknown): string {
   return hashPassword(password);
 }
 
+const displayFields: Fields = {
+  color: optional((v,k) => {
+    if (!v) return null;
+    const color = text(v,k,7);
+    if (!/^#[0-9a-f]{6}$/i.test(color)) fail(400,'Invalid color');
+    return color;
+  }),
+  image_url: optional((v,k) => {
+    if (!v) return null;
+    const url = text(v,k,500);
+    if (!/^\/(uploads|assets)\/[a-z0-9_/-]+\.(png|webp|jpe?g)$/i.test(url)) fail(400,'Invalid image');
+    return url;
+  }),
+  sort_order: optional((v,k) => number(v,k,0,9999,true),100),
+};
+
 export const courseFields: Fields = {
+  short_title: optional(nullableText), audience: optional(notes), focus: optional(notes), fee_period: optional(nullableText),
+  ...displayFields,
+  program_id: optional(text),
   code: (value, field) => text(value, field, 64),
   title: text,
   category: (value, field) => choice(value, field, ['IELTS', 'CAMBRIDGE', 'THCS_THPT', 'TOAN_VAN']),
@@ -62,7 +81,27 @@ export const courseFields: Fields = {
   is_published: optional(flag, 0),
 };
 
+export const programFields: Fields = {
+  description: optional(notes), reference_schedule: optional(notes), schedule_notice: optional(notes),
+  ...displayFields, title: text, subtitle: optional(notes), category: courseFields.category,
+  sticker: optional((v,k) => number(v,k,0,3,true),0), is_published: optional(flag,0),
+};
+
+export function checkProgram(fields: Values) {
+  if (fields.program_id) {
+    const program = one('SELECT category FROM programs WHERE id=?',fields.program_id);
+    if (!program) fail(400,'Invalid program');
+    fields.category = program.category;
+  } else if (fields.category) {
+    const program = one('SELECT id FROM programs WHERE category=? ORDER BY sort_order,id LIMIT 1',fields.category);
+    if (!program) fail(400,'Missing program');
+    fields.program_id = program.id;
+  } else if (fields.program_id === null) fail(400,'Missing program');
+}
+
 export const classFields: Fields = {
+  description: optional(notes), is_demo: optional(flag,0),
+  ...displayFields,
   code: (value, field) => text(value, field, 64),
   name: text,
   course_id: text,

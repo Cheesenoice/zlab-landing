@@ -1,0 +1,139 @@
+.board {
+  display: grid;
+  grid-template-columns: 1fr 1.39fr 1.68fr;
+  gap: 10px;
+  isolation: isolate;
+}
+.board button { cursor: pointer; color: inherit; font: inherit; letter-spacing: inherit; border: none }
+.list { display: grid; grid-auto-rows: minmax(95px,1fr); gap: 9px; z-index: 1 }
+.list small { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow:hidden; margin-top: 6px; font-size: 13px; font-weight: 400; line-height: 1.55; color: inherit }
+  .levels { composes: rows from "./course-rows.module.css"; }
+  .levels button { background: white; border: 1px solid var(--line); border-radius: 24px; padding: 8px 10px; font-size: 13px; font-weight: 600 }
+  .levels button[aria-pressed=true] { background: var(--ink); color: white; border-color: var(--ink) }
+.list button {
+  position: relative;
+  display: flex;
+  align-items: center;
+  text-align: left;
+  gap: 11px;
+  padding: 12px 16px;
+  min-height: 57px;
+  border-radius: 16px;
+  font-weight: 600;
+  line-height: 1.35;
+  font-size: clamp(14px, 1.12vw, 16px);
+  background: color-mix(in srgb, var(--tone) 28%, white);
+}
+.list button[aria-pressed=true] { border-top-right-radius: 8px; border-bottom-right-radius: 8px }
+.list button:hover { background: color-mix(in srgb, var(--tone) 60%, white) }
+.list button[aria-pressed=true] { background: var(--tone) }
+.list button > svg:first-child { flex: none; fill: var(--tone) }
+.list button[aria-pressed=true] > svg:first-child { fill: white }
+.joint {
+  color: var(--tone);
+  position: absolute;
+  width: 28px;
+  right: 0;
+  top: 50%;
+  transform: translate(100%,-50%);
+  overflow: visible;
+  pointer-events: none;
+}
+.photo { margin: 0; position: relative; background: var(--sky); border-radius: 26px }
+.photo img { object-fit: cover; border-radius: inherit }
+.photo svg { position: absolute; bottom: 5%; left: 7%; width: 25%; max-width: 95px }
+.photo::after {
+  content: '';
+  position: absolute;
+  width: 32%;
+  height: 30px;
+  background: #ffe479eb;
+  left: 34%;
+  top: -9px;
+  transform: rotate(-6deg);
+  clip-path: polygon(0 0,100% 0,97% 25%,100% 50%,97% 75%,100% 100%,0 100%,3% 75%,0 50%,3% 25%);
+}
+.note {
+  min-width: 0;
+  --tone: color-mix(in srgb, var(--paper) 38%, white);
+  position: relative;
+  background: var(--tone);
+  border-radius: 26px;
+  padding: clamp(19px, 2vw, 28px);
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 14px;
+}
+.note > .joint { width: 62px; top: 72%; left: 0; right: auto; transform: translate(-100%,-50%) rotate(180deg) }
+.tag {
+  background: var(--paper);
+  border-radius: 30px;
+  padding: 5px 12px;
+  align-self: flex-start;
+  font-size: 13px;
+  font-weight: 650;
+}
+.note h3 { font-size: clamp(23px, 2vw, 30px); font-weight: 650; line-height: 1.2; letter-spacing: -.045em; margin: 0 }
+.facts { background: white; border-radius: 16px; padding: 2px 16px; margin-bottom: auto }
+.facts div, .capacity { display: flex; align-items: baseline; gap: 10px; font-size: 15px; line-height: 1.5 }
+.facts div { padding: 10px 0; color: var(--slate) }
+.facts div + div { border-top: 1px dashed var(--line) }
+.facts svg { width: 17px; height: 17px; flex: none; color: var(--blue); align-self: flex-start; margin-top: 3px }
+.facts span:has(strong) { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 0 10px; flex: 1 }
+.facts strong { font-weight: 600; color: var(--ink) }
+.capacity { display: grid; gap: 8px; padding: 12px 16px; background: white; border-radius: 16px; font-weight: 600 }
+.seatSummary, .seatSummary span { display: flex; align-items: center; gap: 6px }
+.seatSummary { justify-content: space-between; flex-wrap: wrap }
+.seatSummary svg { color: var(--blue) }
+.seatSummary strong { background: #dcf882; color: #112958; padding: 5px 12px; border-radius: 30px; font-weight: 750 }
+.capacity progress { appearance: none; width: 100%; height: 8px; border: none; border-radius: 20px; background: #e5ebff; overflow: hidden }
+.capacity progress::-webkit-progress-bar { background: #e5ebff }
+.capacity progress::-webkit-progress-value { background: #2449e8; border-radius: 20px; transition: width .35s ease }
+.capacity progress::-moz-progress-bar { background: #2449e8; border-radius: 20px }
+@media(max-width:400px) {
+  .board .capacity { font-size: 12px; padding: 10px }
+  .seatSummary strong { padding-inline: 8px }
+}
+.actions { display: flex; gap: 8px; align-items: stretch }
+.actions a { padding: 12px 8px; font-size: 15px; flex: 1.35; gap: 6px }
+.actions a:last-child {
+  flex: 1;
+  text-decoration: none;
+  display: grid;
+  place-items: center;
+  font-weight: 600;
+  color: var(--ink);
+  border-radius: 40px;
+  background: white;
+}
+.actions a:last-child:hover { color: var(--blue) }
+
+@media (max-width: 1050px) {
+  .board { grid-template-columns: 1fr 1.05fr 1.55fr }
+  .note > .joint { width: 49px }
+  .list button { padding: 12px; gap: 8px }
+  .facts div, .capacity, .actions a { font-size: 14px }
+}
+@media (max-width: 900px) {
+  .list { grid-column: 1/-1; grid-template-columns: 1fr 1fr; grid-auto-rows:auto; margin-bottom: 14px; gap: 6px }
+  .list small, .list .joint { display: none }
+  .list button, .list button[aria-pressed=true] { padding: 9px; font-size: 13px; border-radius: 14px; min-height: 48px }
+  .list button[aria-pressed=true] { box-shadow: inset 0 0 0 1.5px var(--ink) }
+
+  .board { grid-template-columns: 1fr 1.36fr }
+}
+@media (max-width: 700px) {
+  .board { grid-template-columns: 1fr; gap: 7px }
+  .photo { height: clamp(165px, 52vw, 270px); border-radius: 21px }
+  .photo svg { width: 17%; left: 5%; bottom: 10% }
+  .photo::after { height: 23px }
+  .note { padding: 17px; gap: 12px; border-radius: 21px }
+  .note > .joint { --joint-stroke: 14px; width: 41px; top: 0; left: 72%; transform: translate(-50%, -84.7222%) rotate(-90deg) }
+  .facts { padding-inline: 12px }
+  .actions a { font-size: 13px; padding-inline: 5px; text-align: center }
+  .actions svg { flex: none }
+}
+
+.actions button { padding: 11px 12px; background: var(--blue); color:white; font-size:14px; font-weight:600; gap:5px; flex:1.5 }
+@media(max-width:450px){.actions button {font-size:13px;padding:10px 4px}.actions button svg{display:none}}

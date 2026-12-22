@@ -7,7 +7,19 @@ export const categories: Record<CourseCategory, string> = {
   TOAN_VAN: 'Toán & Ngữ văn',
 };
 
-export interface PublicClass {
+export interface Appearance {
+  color?: string | null;
+  image_url?: string | null;
+  sort_order?: number;
+}
+export interface CatalogProgram extends Appearance {
+  description?: string | null; reference_schedule?: string | null; schedule_notice?: string | null;
+  id: string; category: CourseCategory; title: string; subtitle: string | null; sticker: number; is_published: number;
+}
+
+export interface PublicClass extends Appearance {
+  description?: string | null; is_demo?: number;
+  course_id: string;
   id: string;
   code: string;
   name: string;
@@ -25,7 +37,9 @@ export interface PublicClass {
   status: 'OPEN' | 'ONGOING';
 }
 
-export interface PublicCourse {
+export interface PublicCourse extends Appearance {
+  short_title?: string | null; audience?: string | null; focus?: string | null; fee_period?: string | null;
+  program_id?: string;
   id: string;
   code: string;
   title: string;

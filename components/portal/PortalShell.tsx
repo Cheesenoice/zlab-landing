@@ -16,7 +16,7 @@ const navigation = {
   ADMIN: [
     { href: '/admin', label: 'Tổng quan', icon: LayoutDashboard },
     { href: '/admin/timetable', label: 'Lịch giảng dạy', icon: CalendarDays },
-    { href: '/admin/classes', label: 'Khóa & Lớp học', icon: GraduationCap },
+    { href: '/admin/classes', label: 'Chương trình & lớp', icon: GraduationCap },
     { href: '/admin/users', label: 'Tài khoản', icon: Users },
     { href: '/admin/leads', label: 'Tư vấn & Leads', icon: MessageSquare },
     { href: '/admin/posts', label: 'Bài viết SEO', icon: BookOpen },

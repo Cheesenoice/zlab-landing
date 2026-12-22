@@ -1,52 +1,107 @@
+'use client';
+
 import Link from 'next/link';
-import { ArrowUpRight } from 'lucide-react';
+import Image from 'next/image';
+import { useState, type CSSProperties } from 'react';
+import { BookOpen, Clock3, Puzzle, Target, UsersRound, Wallet } from 'lucide-react';
+import { remainingSeats, type CatalogProgram, formatTuition, type PublicClass, type PublicCourse } from '@/lib/public/shared';
+import { availableClasses, catalogUrl, textOn } from './programs-data';
+import Joint from './PuzzleJoint';
+
+import { Sticker } from './Sticker';
+import { ConsultationButton } from './ConsultationNotebook';
 import s from './puzzle.module.css';
+import p from './programs.module.css';
 
-const tracks = [
-  ['THCS_THPT', 'THCS – THPT', 'Tiếng Anh lớp 6 – 12'],
-  ['CAMBRIDGE', 'Cambridge', 'A2 Key & B1 Preliminary'],
-  ['IELTS', 'IELTS', 'Từ nền tảng đến 6.5+'],
-] as const;
 
-function Sticker({ index }: { index: number }) {
-  return <svg viewBox="0 0 120 120" stroke="#171821" strokeWidth="3" strokeLinejoin="round" strokeLinecap="round" aria-hidden="true" className={s.sticker}>
-    {index === 0 && <g transform="rotate(-14 60 60)">
-      <path fill="#2160e8" d="M7 25Q39 17 59 35Q78 18 113 25V94Q77 87 63 103H55Q42 89 7 94Z"/>
-      <path fill="white" d="M13 18Q40 14 59 29Q80 13 107 18V85Q81 81 59 97Q40 81 13 85Z"/>
-      <path d="M59 29V96M23 35Q38 34 49 42M23 48Q38 47 49 55M23 61Q31 61 39 64M71 71Q82 65 96 65" fill="none"/>
-      <path d="M85 28Q87 42 99 44Q88 47 85 59Q81 48 71 44Q82 41 85 28Z" fill="#ffabce"/>
-    </g>}
-    {index === 1 && <g transform="rotate(14 60 60)">
-      <path d="M59 91V106M39 108H82M59 7V16M59 80V92 M60 10C116 10 116 89 60 89" fill="none" strokeWidth="5"/>
-      <circle cx="58" cy="49" r="33" fill="#73e3fa"/>
-      <path d="M27 38Q34 17 57 16L52 26L41 27L42 35L54 48L55 56L69 58L59 71L58 81L50 77L46 63L38 53V46ZM82 27L71 36L76 42L68 50L76 56L81 70Q98 49 82 27Z" fill="#7ee29b"/>
-      <path d="M34 106H84L90 113H27Z" fill="#ffcc27"/>
-    </g>}
-    {index === 2 && <g transform="rotate(12 60 60)">
-      <path d="M16 76V54C16 -2 104 -2 104 54V76H94V54C94 10 26 10 26 54V76Z" fill="#2554da"/>
-      <path d="M21 57H32V95H21Q5 95 5 76Q5 57 21 57ZM99 57H88V95H99Q115 95 115 76Q115 57 99 57Z" fill="#ffd725"/>
-      <rect x="22" y="51" width="19" height="50" rx="8" fill="#ff996c"/>
-      <rect x="79" y="51" width="19" height="50" rx="8" fill="#ff996c"/>
-      <path d="M52 96H69Q98 96 101 79" fill="none"/>
-      <rect x="48" y="90" width="20" height="12" rx="6" fill="#fff"/>
-    </g>}
-  </svg>;
-}
+export default function Programs({ programs, courses, classes }: { programs: CatalogProgram[]; courses: PublicCourse[]; classes: PublicClass[] }) {
+  const open = availableClasses(classes, courses);
+  const [selectedId, setSelectedId] = useState('');
+  const availableIds = new Set(open.map(row => row.course_id));
+  const defaults = programs.map(program => {
+    const options = courses.filter(course => course.program_id === program.id);
+    return options.find(course => availableIds.has(course.id)) ?? options[0];
+  });
+  const selected = courses.find(item => item.id === selectedId)
+    ?? defaults.find(course => course && availableIds.has(course.id))
+    ?? defaults.find(Boolean);
+  const group = programs.find(item=>item.id===selected?.program_id);
+  if (!selected || !group) return null;
+  const levels = courses.filter(item=>item.program_id===group.id);
 
-export default function Programs() {
-  return <section id="khoa-hoc" className={s.programs} aria-label="Các chương trình tại ZLAB">
-    {tracks.map(([key, title, subtitle], index) =>
-      <Link href={`/schedule/puzzle?category=${key}`} key={key}>
-        <div>
-          <h2>{title}</h2>
-          <p>{subtitle}</p>
-          <span>Xem lịch học <ArrowUpRight size={17}/></span>
+  const rows = open.filter(item => item.course_id === selected.id);
+  const seats = rows.reduce((sum, row) => sum + remainingSeats(row), 0);
+  const capacity = rows.reduce((sum, row) => sum + row.max_students, 0);
+  const url = catalogUrl(group.id, selected.code);
+  const paper = selected.color || group.color || '#cceaff';
+  const choose = (course: PublicCourse) => {
+    setSelectedId(course.id);
+  };
+
+  return (
+    <>
+      <section id="chi-tiet-khoa-hoc" className={s.explorerSection}>
+        <div className={s.explorerHead}>
+          <div>
+            <h2>Chi tiết <em>khóa học</em></h2>
+          </div>
         </div>
-        <Sticker index={index}/>
-        {index !== 2 && <svg viewBox="0 0 72 130" className={s.tab} aria-hidden="true">
-          <path d="M5 0V21C5 42 19 29 33 29C75 29 75 101 33 101C19 101 5 88 5 109V130" stroke="white" strokeWidth="9" fill="currentColor"/>
-          <path d="M-3 0H1V26L8 36V93L1 104V130H-3Z" fill="currentColor"/>
-        </svg>}
-      </Link>)}
-  </section>;
+        <div className={p.board} style={{ '--paper': paper } as CSSProperties}>
+          <div className={p.list} role="group" aria-label="Chọn chương trình">
+            {programs.map((item, index) => {
+              const first = defaults[index];
+              return first && (
+                <button key={item.id} type="button" aria-pressed={group === item}
+                  style={{ '--tone': item.color || '#cceaff', color:group===item ? textOn(item.color || '#cceaff') : undefined } as CSSProperties}
+                  onClick={() => choose(first)}>
+                  <Puzzle size={21} strokeWidth={1.7} aria-hidden="true" />
+                  <span>{item.title}<small>{courses.filter(c=>c.program_id===item.id).map(c=>c.short_title || c.title).join(' · ')}</small></span>
+                  {group === item && <Joint className={p.joint} />}
+                </button>
+              );
+            })}
+          </div>
+          <figure className={p.photo}>
+            <Image src={selected.image_url || group.image_url || '/assets/demo/hero-classroom.jpg'}
+              alt={'Minh họa lớp ' + selected.title} unoptimized fill sizes="(max-width: 700px) 90vw, 400px" />
+            <Sticker index={group.sticker} />
+          </figure>
+          <article className={p.note} aria-live="polite">
+            <Joint className={p.joint} />
+            <div className={p.levels} role="group" aria-label="Chọn lớp hoặc cấp độ">
+              {levels.map((topic) => (
+                <button key={topic.id} type="button" aria-pressed={topic.id === selected.id} onClick={() => choose(topic)}>
+                  {topic.short_title || topic.title}
+                </button>
+              ))}
+            </div>
+            <h3>{selected.title}</h3>
+            {group.description && <p style={{whiteSpace:'pre-line',margin:0}}>{group.description}</p>}
+            <div className={p.facts}>
+              <div><Target /><span><strong>Trình độ & mục tiêu</strong> {selected.level_label}</span></div>
+              {selected.audience && <div><UsersRound /><span><strong>Đối tượng</strong> {selected.audience}</span></div>}
+              {selected.focus && <div><BookOpen /><span><strong>Trọng tâm</strong> {selected.focus}</span></div>}
+              {selected.duration_text && <div><Clock3 /><span><strong>Thời lượng</strong> {selected.duration_text}</span></div>}
+              <div><Wallet /><span><strong>Học phí</strong> {formatTuition(selected.tuition_fee)}{selected.tuition_fee != null && selected.fee_period && ' / '+selected.fee_period}</span></div>
+              <div><BookOpen /><span>{selected.description || group.subtitle}</span></div>
+            </div>
+            <div className={p.capacity}>
+              {seats > 0 ? <>
+                <div className={p.seatSummary}>
+                  <span><UsersRound size={17} aria-hidden="true" />{rows.length} lớp đang mở</span>
+                  <strong>Còn {seats} chỗ</strong>
+                </div>
+                <progress max={capacity} value={seats} aria-label="Tỷ lệ chỗ còn trống"
+                  aria-valuetext={`Còn ${seats} trên ${capacity} chỗ`} />
+              </> : 'Liên hệ để nhận lịch mở lớp mới'}
+            </div>
+            <div className={p.actions}>
+              <ConsultationButton className={s.cta} />
+              <Link href={url}>Xem chi tiết</Link>
+            </div>
+          </article>
+        </div>
+      </section>
+    </>
+  );
 }
