@@ -24,10 +24,10 @@ const pen = Caveat({ weight: '700', subsets: ['latin'], variable: '--pen' });
 const serif = Lora({ style: 'italic', weight: '500', subsets: ['latin', 'vietnamese'], variable: '--serif' });
 
 const faq = [
-  ['Mình chưa biết nên bắt đầu từ đâu?', 'Bạn có thể làm một đề mẫu trong Kho đề miễn phí hoặc để lại số điện thoại ở nút Tư vấn. Thầy cô sẽ hỏi về mục tiêu và những phần bạn thấy khó để gợi ý lớp phù hợp.'],
-  ['Nên thi Cambridge hay IELTS?', 'Cambridge A2 Key và B1 Preliminary giúp bạn đặt mục tiêu theo từng cấp độ. Nếu bạn cần điểm IELTS để xét tuyển, hãy trao đổi với ZLAB về mức điểm trường yêu cầu và thời gian còn lại trước kỳ thi.'],
-  ['Xem học phí và thời lượng khóa học ở đâu?', 'Chọn một khóa trong mục Chi tiết khóa học để xem thông tin. Bấm Tư vấn để nhận lịch và học phí theo lớp bạn quan tâm.'],
-  ['Có thể luyện đề tại nhà không?', 'Có. Hãy vào Kho đề để làm bài mẫu. Nếu đã có tài khoản do trung tâm cấp, bạn có thể đăng nhập Góc học tập để xem bài tập và theo dõi kết quả.'],
+  ['Con học lớp 6–8, nên chọn KET tiêu chuẩn hay KET toàn diện?', 'KET tiêu chuẩn có 2 buổi mỗi tuần để luyện nghe, nói, đọc và viết theo dạng đề Cambridge A2 Key. Nếu con cần ôn cả bài trên trường, KET toàn diện có thêm 2 buổi củng cố từ vựng và ngữ pháp, tổng cộng 4 buổi mỗi tuần.'],
+  ['Lớp 9 muốn ôn thi vào lớp 10 thì học gì ở ZLAB?', 'Với môn tiếng Anh, bạn có thể chọn lớp ôn thi vào lớp 10 để ôn kiến thức lớp 9 và luyện đề. ZLAB cũng có các lớp Toán 9 và Ngữ văn 9. Khi nhắn thầy cô, bạn nhớ ghi môn cần ôn và phần mình hay mất điểm nhé.'],
+  ['Mới bắt đầu học IELTS thì chọn lớp nào?', 'Nếu bạn cần học lại từ vựng và ngữ pháp căn bản, hãy bắt đầu với Pre-IELTS. Nếu đã ở khoảng 3.5 và muốn hướng tới 5.0+, bạn có thể cân nhắc IELTS Foundation. Hãy gửi thầy cô kết quả gần nhất và ngày dự định thi để được tư vấn.'],
+  ['ZLAB có lớp buổi tối hoặc cuối tuần không?', 'Có. ZLAB từng mở lớp KET vào tối thứ Hai và thứ Tư, từ 18h đến 20h, hoặc sáng thứ Bảy và Chủ nhật. Lịch thay đổi theo đợt. Bạn có thể nhắn Zalo cho thầy cô biết lớp muốn học và giờ rảnh để hỏi lịch mới nhất cùng học phí.'],
 ];
 
 // Fall back to the live subtitle whenever an editor changes the course copy.
@@ -125,11 +125,11 @@ export default function PuzzleLanding({
             <ChatSticker className={s.smallPiece} />
           </figure>
           <div>
-            <h2>Mỗi kỹ năng là <em>một mảnh ghép</em></h2>
-            <p>Khi nghe một câu chuyện, bạn học cách người khác diễn đạt. Khi kể lại câu chuyện ấy, bạn tập chọn từ và nói theo cách của mình.</p>
-            <p>Tại ZLAB, thầy cô kết hợp nghe, nói, đọc và viết trong từng chủ đề. Bạn được sửa bài trên lớp, luyện đề tại nhà và theo dõi kết quả trong Góc học tập.</p>
-            <a href="#kho-de" className={s.link}>
-              Làm thử đề mẫu <ArrowUpRight size={19} />
+            <h2>Học tiếng Anh <em>ở Nhà Bè</em></h2>
+            <p>Ở ZLAB, có bạn đang học lớp 6 muốn tự tin hơn khi nói tiếng Anh, có bạn lớp 9 đang tập làm đề để thi vào lớp 10. Mỗi bạn có một mục tiêu riêng.</p>
+            <p>Bạn có thể chọn lớp bám sát chương trình THCS, THPT hoặc luyện thi Cambridge và IELTS. Nếu muốn vừa học KET vừa theo kịp bài trên trường, bạn có thể kết hợp cả hai trong lớp KET toàn diện.</p>
+            <a href="#chuong-trinh" className={s.link}>
+              Xem chương trình học <ArrowUpRight size={19} />
             </a>
           </div>
         </section>
@@ -146,7 +146,7 @@ export default function PuzzleLanding({
         <ReadingCorner />
 
         <section id="giai-dap" className={s.faq}>
-          <h2>Bạn còn <em>thắc mắc?</em></h2>
+          <h2>Chọn lớp <em>thế nào?</em></h2>
           <div>
             {faq.map(([question, answer]) => (
               <details key={question}>
@@ -163,7 +163,7 @@ export default function PuzzleLanding({
         <div className={s.footerBody}>
           <a href="#dau-trang" aria-label="ZLAB – Về đầu trang"><Brand /></a>
           <address className={s.directory}>
-          <strong>Liên hệ ZLAB</strong>
+          <strong>Liên hệ ZLAB Nhà Bè</strong>
           <a href={map} target="_blank" rel="noreferrer"><MapPin />{content.address}</a>
           <a href={messengerUrl(content.facebookUrl)} target="_blank" rel="noreferrer"><Image src={messengerIcon} unoptimized width={22} height={22} alt="" />Nhắn Messenger</a>
           <a href={content.zaloUrl} target="_blank" rel="noreferrer"><Image src={zaloIcon} unoptimized width={22} height={22} alt="" />Nhắn Zalo</a>
@@ -171,9 +171,9 @@ export default function PuzzleLanding({
         </address>
         <nav aria-label="Liên kết cuối trang">
           <strong>Góc học viên</strong>
-        <a href="/tests">Kho đề</a>
-        <a href="/blog">Bài viết</a>
-        <a href="/login">Góc học tập</a>
+        <a href="/tests">Kho đề miễn phí</a>
+        <a href="/blog">Bài viết tự học</a>
+        <a href="/login">Đăng nhập Góc học tập</a>
         <a href={content.facebookUrl || 'https://www.facebook.com/profile.php?id=61586687183939'} target="_blank" rel="noreferrer">Facebook ↗</a>
         </nav>
         </div>
