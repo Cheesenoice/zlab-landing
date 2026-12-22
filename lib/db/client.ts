@@ -1,4 +1,5 @@
 import { mkdirSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { runMigrations } from './migrations.ts';
@@ -33,7 +34,10 @@ function initializeSeed(db: DatabaseSync, seedId: string, seed: () => void): voi
 
 export function getDb(): DatabaseSync {
   if (globalForDb.zlabDatabase) return globalForDb.zlabDatabase;
-  const dataDirectory = path.join(process.cwd(), 'data');
+  // Vercel's application directory is read-only. This demo store is per instance.
+  const dataDirectory = process.env.VERCEL === '1'
+    ? path.join(tmpdir(), 'zlab')
+    : path.join(process.cwd(), 'data');
   mkdirSync(dataDirectory, { recursive: true });
   const db = new DatabaseSync(path.join(dataDirectory, 'zlab.db'));
   try {
